@@ -203,3 +203,9 @@ input,textarea,select{font-size:16px}
 .x-login .b-button{margin-top:16px;justify-content:center;min-height:46px}
 .x-login .b-text-button{margin-top:14px}
 .x-login-msg{margin-top:14px;font-size:.9rem;color:var(--rose-dark);min-height:1.3em}
+/* Lignes de documents (CV, CV ATS, lettre) */
+.er-doc{display:flex;align-items:center;gap:10px;padding:10px 0 6px;font-size:.925rem;color:#624951}
+.er-doc>svg{flex:none;width:18px;height:18px}
+.er-doc>span{display:block;min-width:0}
+.er-doc small{display:block;color:#766762;font-size:.78rem;line-height:1.4;overflow-wrap:anywhere}
+.x-docrow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}

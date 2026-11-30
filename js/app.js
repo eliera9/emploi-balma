@@ -91,7 +91,7 @@ const isApplied = o => ['envoyee','etude','reponse_positive','entretien','embauc
 const isActiveOffer = o => !['ecartee','archivee'].includes(offerStatus(o)) && o.etat !== 'cloturee';
 const scoreOf = o => (o.score && typeof o.score.total === 'number') ? Math.round(o.score.total) : null;
 const isNew = o => o.nouveau === true || (daysFrom(o.ajouteeLe) !== null && daysFrom(o.ajouteeLe) <= 1 && !isApplied(o));
-const hasDocs = o => o.docs && (o.docs.cvUrl || o.docs.lettreUrl || o.docs.cvDrive);
+const hasDocs = o => o.docs && (o.docs.cvUrl || o.docs.lettreUrl || o.docs.cvDrive || o.docs.cvId);
 function relGroup(r) {
   if (['faite','annulee','suspendue'].includes(r.statut)) return 'faites';
   const dt = daysTo(r.echeance);
@@ -308,10 +308,9 @@ function openOffer(id) {
     ${(o.criteres || []).length ? `<div class="er-facts" style="margin-top:16px"><h3>Mes critères</h3><ul class="x-crit">${o.criteres.map(c => `<li><span class="${esc(c.etat)}">${ic(c.etat === 'ok' ? 'list-checks' : c.etat === 'bloquant' ? 'x' : 'eye')}</span><span><strong>${esc(c.nom)}</strong>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span></li>`).join('')}</ul></div>` : ''}
     <div class="b-detail-links"><h3>Documents et liens</h3>${o.source ? `<p class="er-source">${esc(o.source)}</p>` : ''}
       ${safeUrl(o.url) ? `<a class="b-source-link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${ic('external-link')}Consulter la source de l’offre</a>` : ''}
-      <div class="er-doc">${ic('file-pen-line')}<span>CV adapté<small>${docs.cvUrl || docs.cvFichier || docs.cvDrive ? esc(docs.cvNom || 'CV.pdf') : 'Je le prépare au prochain passage'}</small></span></div>
-      <div class="x-docrow">${(docs.cvUrl || docs.cvFichier) ? `<button class="x-btn" data-preview="cv">${ic('eye')}Aperçu</button><button class="x-btn" data-dl="cv">${ic('download')}Télécharger</button>` : ''}${safeUrl(docs.cvDrive) ? `<a class="x-btn" href="${esc(docs.cvDrive)}" target="_blank" rel="noopener">${ic('external-link')}Drive</a>` : ''}<button class="x-btn" data-redo="cv">${ic('refresh-cw')}Refaire</button></div>
-      <div class="er-doc">${ic('file-text')}<span>Lettre de motivation adaptée<small>${docs.lettreUrl || docs.lettreFichier || o.lettreTexte || docs.lettreDrive ? esc(docs.lettreNom || 'Lettre_de_motivation.pdf') : 'Je la prépare au prochain passage'}</small></span></div>
-      <div class="x-docrow">${(docs.lettreUrl || docs.lettreFichier) ? `<button class="x-btn" data-preview="lettre">${ic('eye')}Aperçu</button><button class="x-btn" data-dl="lettre">${ic('download')}Télécharger</button>` : ''}${safeUrl(docs.lettreDrive) ? `<a class="x-btn" href="${esc(docs.lettreDrive)}" target="_blank" rel="noopener">${ic('external-link')}Drive</a>` : ''}<button class="x-btn" data-edit-letter>${ic('pencil-line')}Retoucher</button><button class="x-btn" data-redo="lettre">${ic('refresh-cw')}Refaire</button></div>
+      ${docLine(o, 'cv', 'file-pen-line', 'CV adapté', '<button class="x-btn" data-redo="cv">' + ic('refresh-cw') + 'Refaire</button>')}
+      ${docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)', '')}
+      ${docLine(o, 'lettre', 'file-text', 'Lettre de motivation adaptée', '<button class="x-btn" data-edit-letter>' + ic('pencil-line') + 'Retoucher</button><button class="x-btn" data-redo="lettre">' + ic('refresh-cw') + 'Refaire</button>')}
       ${o.mail && o.mail.corps ? `<div class="er-doc">${ic('messages-square')}<span>Message d’accompagnement<small>${esc(o.mail.objet || '')}</small></span></div><div class="x-docrow"><button class="x-btn" data-copy="mail">${ic('file-text')}Copier le message</button></div>` : ''}
       ${(o.formulaire || []).length ? `<details class="er-source-data"><summary>Réponses prêtes pour le formulaire</summary>${o.formulaire.map((f, i) => `<div style="margin:10px 0"><strong style="display:block;font-size:.9rem">${esc(f.q)}</strong><p style="margin:4px 0 6px;white-space:pre-wrap">${esc(f.r)}</p><button class="x-btn" data-copy="form-${i}">Copier</button></div>`).join('')}</details>` : ''}
       ${safeUrl(docs.dossierDrive) ? `<a class="b-source-link" href="${esc(docs.dossierDrive)}" target="_blank" rel="noopener">${ic('folder-open')}Dossier de cette candidature dans Drive</a>` : ''}
@@ -355,22 +354,31 @@ function openOffer(id) {
   const sel = $('#st-sel', d); sel && sel.addEventListener('change', async () => { const v = sel.value; if (await patch('offres/' + o.id, { statut: v, historique: withHist(o, STAGES[v][0]) })) toast('Statut mis à jour'); });
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copié'); } catch (e) { modal(`<h2>Copier</h2><p>Sélectionne le texte puis copie-le.</p><textarea readonly>${esc(t)}</textarea><div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Fermer</button></div>`, m => m.querySelector('[data-x]').onclick = closeModal); } }
+const DOC_NOMS = { cv: 'CV.pdf', ats: 'CV_ATS.pdf', lettre: 'Lettre_de_motivation.pdf' };
+const driveId = (o, kind) => { const id = ((o.docs || {})[kind + 'Id'] || '').trim(); return /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : ''; };
+const hasDoc = (o, kind) => { const d = o.docs || {}; return !!(d[kind + 'Fichier'] || safeUrl(d[kind + 'Url']) || driveId(o, kind)); };
+function docLine(o, kind, icon, label, extra) {
+  const d = o.docs || {}; const ok = hasDoc(o, kind);
+  if (!ok && kind === 'ats') return '';
+  return `<div class="er-doc">${ic(icon)}<span>${esc(label)}<small>${ok ? esc(d[kind + 'Nom'] || DOC_NOMS[kind]) : 'Je le prépare au prochain passage'}</small></span></div>
+      <div class="x-docrow">${ok ? `<button class="x-btn primary" data-dl="${kind}">${ic('download')}Télécharger</button><button class="x-btn" data-preview="${kind}">${ic('eye')}Aperçu</button>` : ''}${extra}</div>`;
+}
 async function docUrl(o, kind) {
   const docs = o.docs || {}; if (docs[kind + 'Fichier']) { try { const f = await STORE.fichier(docs[kind + 'Fichier']); return URL.createObjectURL(f.blob); } catch (e) { return ''; } }
   return safeUrl(docs[kind + 'Url']);
 }
 async function previewDoc(o, kind, d) {
-  const u = await docUrl(o, kind); const box = $('#x-doc-preview', d); if (!u || !box) return;
-  box.innerHTML = `<iframe class="x-preview" src="${esc(u)}" title="Aperçu ${kind === 'cv' ? 'du CV' : 'de la lettre'}"></iframe><p style="font-size:.8rem;color:var(--muted-foreground)">Si l’aperçu reste vide, utilise Télécharger.</p>`;
+  const box = $('#x-doc-preview', d); if (!box) return;
+  const id = driveId(o, kind); const u = id ? `https://drive.google.com/file/d/${id}/preview` : await docUrl(o, kind); if (!u) return;
+  box.innerHTML = `<iframe class="x-preview" src="${esc(u)}" title="Aperçu du document"></iframe><p style="font-size:.8rem;color:var(--muted-foreground)">Si l’aperçu reste vide, utilise Télécharger.</p>`;
 }
 async function downloadDoc(o, kind) {
+  const name = (o.docs || {})[kind + 'Nom'] || DOC_NOMS[kind] || 'document.pdf';
+  const id = driveId(o, kind);
+  if (id) { const a = document.createElement('a'); a.href = `https://drive.google.com/uc?export=download&id=${id}`; a.target = '_blank'; a.rel = 'noopener'; a.download = name; document.body.appendChild(a); a.click(); a.remove(); return; }
   const u = await docUrl(o, kind); if (!u) { const dv = safeUrl((o.docs || {})[kind + 'Drive']); if (dv) window.open(dv, '_blank', 'noopener'); return; }
-  const name = (o.docs || {})[kind + 'Nom'] || (kind === 'cv' ? 'CV.pdf' : 'Lettre_de_motivation.pdf');
-  try {
-    const blob = await (await fetch(u)).blob();
-    if (S.dl) { await S.dl.save({ filename: name, data: blob }); return; }
-  } catch (e) {}
-  const a = document.createElement('a'); a.href = u; a.download = (o.docs || {})[kind + 'Nom'] || 'document.pdf'; document.body.appendChild(a); a.click(); a.remove();
+  try { const blob = await (await fetch(u)).blob(); if (S.dl) { await S.dl.save({ filename: name, data: blob }); return; } } catch (e) {}
+  const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
 function editLetter(o) {
   const txt = o.lettreTexte || '';
@@ -418,7 +426,7 @@ function startApply(o) {
   modal(`<h2>Postuler</h2><p class="b-page-description">${esc(o.poste)} · ${esc(o.employeur)}</p>
   <p>Cette offre se dépose sur le site de l’employeur. Ouvre l’annonce, joins ton CV et ta lettre, puis reviens confirmer.</p>
   <div class="x-docrow">${u ? `<a class="x-btn primary" href="${esc(u)}" target="_blank" rel="noopener">${ic('external-link')}Ouvrir l’annonce</a>` : '<span class="x-err">Lien de l’annonce introuvable.</span>'}
-  ${(o.docs || {}).cvFichier ? `<button class="x-btn" data-dl="cv">${ic('download')}Mon CV</button>` : safeUrl((o.docs || {}).cvDrive) ? `<a class="x-btn" href="${esc(o.docs.cvDrive)}" target="_blank" rel="noopener">${ic('download')}Mon CV</a>` : ''}${(o.docs || {}).lettreFichier ? `<button class="x-btn" data-dl="lettre">${ic('download')}Ma lettre</button>` : safeUrl((o.docs || {}).lettreDrive) ? `<a class="x-btn" href="${esc(o.docs.lettreDrive)}" target="_blank" rel="noopener">${ic('download')}Ma lettre</a>` : ''}${o.mail && o.mail.corps ? `<button class="x-btn" data-copy>${ic('file-text')}Copier le message</button>` : ''}</div>
+  ${['cv', 'ats', 'lettre'].filter(k => hasDoc(o, k) || safeUrl((o.docs || {})[k + 'Drive'])).map(k => `<button class="x-btn" data-dl="${k}">${ic('download')}${k === 'cv' ? 'Mon CV' : k === 'ats' ? 'CV ATS' : 'Ma lettre'}</button>`).join('')}${o.mail && o.mail.corps ? `<button class="x-btn" data-copy>${ic('file-text')}Copier le message</button>` : ''}</div>
   ${(o.formulaire || []).length ? `<p style="font-size:.85rem;color:var(--muted-foreground)">Les réponses prêtes pour le formulaire sont dans la fiche.</p>` : ''}
   <div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Plus tard</button><button class="b-button b-button-primary" data-done>J’ai postulé</button></div>`, m => {
     m.querySelector('[data-x]').onclick = closeModal;
@@ -438,9 +446,11 @@ ${SIGN()}`;
   <label>À</label><p style="margin:0">${esc(email)}</p><label>Objet</label><p style="margin:0">${esc(objet)}</p>
   <label>Message</label><div class="x-prose" style="font-size:.92rem;background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px">${esc(corps)}</div>
   <label>Pièces jointes</label><div class="x-attach">${draft ? '<span>CV.pdf</span><span>Lettre_de_motivation.pdf</span>' : '<span class="x-err">Le brouillon avec pièces jointes arrive au prochain passage. En attendant, le mail s’ouvre sans pièce jointe : ajoute ton CV et ta lettre depuis Drive.</span>'}</div>
-  <div class="x-docrow" style="margin-top:14px">${draft ? `<a class="x-btn primary" href="${esc(draft)}" target="_blank" rel="noopener">${ic('arrow-up-right')}Ouvrir le brouillon dans Gmail</a>` : `<a class="x-btn primary" href="${esc(mailto)}">${ic('arrow-up-right')}Écrire le mail</a>`}${safeUrl(docs.cvDrive) ? `<a class="x-btn" href="${esc(docs.cvDrive)}" target="_blank" rel="noopener">CV</a>` : ''}${safeUrl(docs.lettreDrive) ? `<a class="x-btn" href="${esc(docs.lettreDrive)}" target="_blank" rel="noopener">Lettre</a>` : ''}</div>
+  <div class="x-docrow" style="margin-top:14px">${draft ? `<a class="x-btn primary" href="${esc(draft)}" target="_blank" rel="noopener">${ic('arrow-up-right')}Ouvrir le brouillon dans Gmail</a>` : `<a class="x-btn primary" href="${esc(mailto)}">${ic('arrow-up-right')}Écrire le mail</a>`}${['cv', 'lettre'].filter(k => hasDoc(o, k)).map(k => `<button class="x-btn" data-dl="${k}">${ic('download')}${k === 'cv' ? 'CV' : 'Lettre'}</button>`).join('')}</div>
+  <p style="font-size:.8rem;color:var(--muted-foreground)">Pense à joindre le CV et la lettre au mail avant d’envoyer.</p>
   <p style="font-size:.85rem;color:var(--muted-foreground)">Le mail part depuis Gmail quand tu appuies sur Envoyer. Reviens ensuite confirmer ici.</p>
   <div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Plus tard</button><button class="b-button b-button-primary" data-done>J’ai envoyé</button></div>`, m => {
+    m.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => downloadDoc(o, b.dataset.dl));
     m.querySelector('[data-x]').onclick = closeModal;
     m.querySelector('[data-done]').onclick = async () => { await recordApplication(o, 'Mail direct', { to: email, threadId: m0.threadId || '', objet }); closeModal(); toast('Candidature enregistrée'); };
   });
@@ -680,8 +690,12 @@ function vDocuments() {
   ${tab === 'familles' ? `<div class="x-docs" style="margin-top:14px">${fam.map(f => `<div class="x-doc"><h3>${esc(f.famille)}</h3><p>CV Visuel, CV ATS${f.lettre ? ' et lettre de base' : ''}</p><div class="x-docrow">
       ${docBtn(f.visuelUrl, f.visuel, 'CV Visuel', 'CV.pdf')}${docBtn(f.atsUrl, f.ats, 'CV ATS', 'CV_ATS.pdf')}${f.lettre ? docBtn(f.lettreUrl, f.lettre, 'Lettre', 'Lettre.pdf') : ''}</div></div>`).join('')}</div>
     ${(cfg.dossiers || []).length ? `<div class="b-panel x-panel"><div class="b-section-heading"><h2>Dans ton Drive</h2></div>${cfg.dossiers.map(d => safeUrl(d.url) ? `<a class="b-source-link" href="${esc(d.url)}" target="_blank" rel="noopener" style="display:flex;margin:8px 0">${ic('folder-open')}${esc(d.nom)}</a>` : '').join('')}</div>` : ''}`
-  : `<div class="x-docs" style="margin-top:14px">${parOffre.map(o => { const d = o.docs || {}; return `<div class="x-doc"><h3>${esc(o.employeur)}</h3><p>${esc(o.poste)}</p><div class="x-docrow">${docBtn(d.cvUrl, d.cvDrive, 'CV', d.cvNom)}${docBtn(d.lettreUrl, d.lettreDrive, 'Lettre', d.lettreNom)}${safeUrl(d.dossierDrive) ? `<a class="x-btn" href="${esc(d.dossierDrive)}" target="_blank" rel="noopener">${ic('folder-open')}Dossier</a>` : ''}<button class="x-btn" data-offer="${esc(o.id)}">Fiche</button></div></div>`; }).join('') || '<p class="x-empty-small">Les CV et lettres adaptés apparaîtront ici.</p>'}</div>`}
+  : `<div class="x-docs" style="margin-top:14px">${parOffre.map(o => { const d = o.docs || {}; return `<div class="x-doc"><h3>${esc(o.employeur)}</h3><p>${esc(o.poste)}</p><div class="x-docrow">${dlBtn(d.cvId, d.cvUrl, d.cvDrive, 'CV')}${dlBtn(d.atsId, '', '', 'CV ATS')}${dlBtn(d.lettreId, d.lettreUrl, d.lettreDrive, 'Lettre')}${safeUrl(d.dossierDrive) ? `<a class="x-btn" href="${esc(d.dossierDrive)}" target="_blank" rel="noopener">${ic('folder-open')}Dossier</a>` : ''}<button class="x-btn" data-offer="${esc(o.id)}">Fiche</button></div></div>`; }).join('') || '<p class="x-empty-small">Les CV et lettres adaptés apparaîtront ici.</p>'}</div>`}
   <div class="b-context-note b-spaced">${ic('file-text')}<span>Ces modèles servent de base. Le CV et la lettre de chaque candidature sont adaptés au poste avant l’envoi.</span></div>`;
+}
+function dlBtn(id, url, drive, label) {
+  if (id && /^[A-Za-z0-9_-]{10,}$/.test(id)) return `<a class="x-btn" href="https://drive.google.com/uc?export=download&id=${esc(id)}" target="_blank" rel="noopener">${ic('download')}${esc(label)}</a>`;
+  return docBtn(url, drive, label);
 }
 function docBtn(url, drive, label, name) {
   const u = safeUrl(url), dv = safeUrl(drive);
