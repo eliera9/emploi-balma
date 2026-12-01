@@ -315,3 +315,10 @@ input,textarea,select{font-size:16px}
 .x-qs{list-style:none;margin:0;padding:0}
 .x-qs li{display:flex;gap:10px;align-items:flex-start;margin:7px 0;font-size:.9rem;line-height:1.45;color:#494342}
 .x-qs li span{flex:none;width:20px;height:20px;border-radius:50%;background:#F5EAEC;color:#795660;font:700 .75rem/20px var(--sans);text-align:center;margin-top:1px}
+/* Actions à faire : variante 2 (barre de progression + ronds) */
+.x-prog{height:6px;border-radius:3px;background:#F5EAEC;margin:0 0 10px;overflow:hidden}
+.x-prog i{display:block;height:100%;background:#A4717B;border-radius:3px;transition:width .3s cubic-bezier(.23,1,.32,1)}
+.x-actions .x-task{border:0;background:none;padding:7px 0;margin:0;border-radius:0}
+.x-actions .x-task:has(input:checked){background:none}
+.x-actions .x-box{border-radius:50%;width:21px;height:21px}
+.er-next .er-rubric>h4,.x-prog{align-self:stretch;width:100%;box-sizing:border-box}
