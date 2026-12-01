@@ -209,3 +209,13 @@ input,textarea,select{font-size:16px}
 .er-doc>span{display:block;min-width:0}
 .er-doc small{display:block;color:#766762;font-size:.78rem;line-height:1.4;overflow-wrap:anywhere}
 .x-docrow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+/* Cartes d'offres : actions directes */
+.x-ocard{cursor:pointer}
+.x-ocard:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.x-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid var(--border)}
+.x-card-actions .x-btn{flex:1 1 auto;justify-content:center}
+.x-card-actions .x-tag{display:inline-flex;align-items:center;gap:4px;align-self:center}
+.x-card-actions .x-tag svg{width:14px;height:14px}
+.x-col .x-card-actions{margin-top:4px;padding-top:8px}
+.x-col .x-card-actions .x-btn{padding:7px 10px;font-size:.82rem}
+.b-opportunity-tabs+.x-kpis{margin-top:18px}

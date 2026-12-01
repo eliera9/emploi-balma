@@ -247,29 +247,39 @@ function vOpportunites() {
   const counts = Object.fromEntries(OFFER_FILTERS.map(([k]) => { const save = S.ui.offerFilter; S.ui.offerFilter = k; const q = S.ui.q; S.ui.q = ''; const n = S.offres.filter(offerMatches).length; S.ui.offerFilter = save; S.ui.q = q; return [k, n]; }));
   if (S.ui.offerFilter === 'nouvelles' && !counts.nouvelles && base.length) S.ui.offerFilter = counts.compatible ? 'compatible' : 'a_consulter';
   const list = sortOffers(S.offres.filter(offerMatches));
-  return `${opportunitiesHead()}
+  const board = S.ui.offerView === 'colonnes';
+  const act = base.filter(o => isActiveOffer(o) && !isApplied(o));
+  const kpis = `<div class="x-kpis"><div class="x-kpi"><b>${act.length}</b><span>${S.ui.offerTab === 'spontanees' ? 'pistes à examiner' : 'offres à examiner'}</span></div><div class="x-kpi"><b>${act.filter(o => isNew(o) || !o.vue).length}</b><span>nouvelles</span></div><div class="x-kpi"><b>${act.filter(hasDocs).length}</b><span>CV et lettre prêts</span></div><div class="x-kpi"><b>${base.filter(isApplied).length}</b><span>postulées</span></div></div>`;
+  const sortSel = `<label class="b-filter x-sort">${ic('list-filter')}<select id="sort-offres" aria-label="Trier"><option value="score" ${S.ui.offerSort === 'score' ? 'selected' : ''}>Meilleur score</option><option value="date" ${S.ui.offerSort === 'date' ? 'selected' : ''}>Plus récentes</option><option value="cloture" ${S.ui.offerSort === 'cloture' ? 'selected' : ''}>Clôture proche</option><option value="commune" ${S.ui.offerSort === 'commune' ? 'selected' : ''}>Commune</option></select>${ic('chevron-down')}</label>`;
+  const OCOLS = [['a_consulter', 'À consulter', o => ['a_consulter', 'piste'].includes(offerStatus(o))], ['compatible', 'Compatibles', o => offerStatus(o) === 'compatible'], ['surveillee', 'Surveillées', o => offerStatus(o) === 'surveillee'], ['envoyee', 'Postulées', o => ['envoyee', 'etude'].includes(offerStatus(o))], ['entretien', 'Entretien et réponses', o => ['reponse_positive', 'entretien', 'embauchee'].includes(offerStatus(o))], ['ecartee', 'Écartées', o => ['ecartee', 'refus'].includes(offerStatus(o))]];
+  const q = (S.ui.q || '').toLowerCase(), qok = o => !q || `${o.poste} ${o.employeur} ${o.commune} ${o.famille}`.toLowerCase().includes(q);
+  return `${opportunitiesHead()}${kpis}
   <div class="b-toolbar"><label class="b-search">${ic('search')}<input id="q-offres" placeholder="Rechercher un poste, un employeur…" value="${esc(S.ui.q)}"></label>
-    <label class="b-filter x-sort">${ic('list-filter')}<select id="sort-offres" aria-label="Trier"><option value="score" ${S.ui.offerSort === 'score' ? 'selected' : ''}>Meilleur score</option><option value="date" ${S.ui.offerSort === 'date' ? 'selected' : ''}>Plus récentes</option><option value="cloture" ${S.ui.offerSort === 'cloture' ? 'selected' : ''}>Clôture proche</option><option value="commune" ${S.ui.offerSort === 'commune' ? 'selected' : ''}>Commune</option></select>${ic('chevron-down')}</label>
-    <button class="b-button b-button-secondary" data-act="addOffer">${ic('pencil-line')}Ajouter</button></div>
-  <div class="x-chips" role="group" aria-label="Filtrer">${OFFER_FILTERS.map(([k, l]) => `<button class="x-chip ${S.ui.offerFilter === k ? 'on' : ''}" data-ofilter="${k}">${l}<b>${counts[k]}</b></button>`).join('')}</div>
+    ${sortSel}
+    <button class="b-button b-button-secondary" data-act="addOffer">${ic('pencil-line')}Ajouter</button>
+    <div class="b-layout-switch"><button class="${board ? '' : 'selected'}" data-oview="cartes" aria-label="Vue en liste">${ic('list')}</button><button class="${board ? 'selected' : ''}" data-oview="colonnes" aria-label="Vue en grille par étape">${ic('layout-grid')}</button></div></div>
+  ${board ? `<div class="x-board">${OCOLS.map(([k, l, fn]) => { const items = sortOffers(base.filter(o => o.etat !== 'cloturee' && offerStatus(o) !== 'archivee' && fn(o) && qok(o))); return `<div class="x-col" data-ocol="${k}"><h3>${l}<span>${items.length}</span></h3>${items.map(o => offerCard(o, true)).join('') || '<p class="x-empty-small">Rien ici</p>'}</div>`; }).join('')}</div>`
+  : `<div class="x-chips" role="group" aria-label="Filtrer">${OFFER_FILTERS.map(([k, l]) => `<button class="x-chip ${S.ui.offerFilter === k ? 'on' : ''}" data-ofilter="${k}">${l}<b>${counts[k]}</b></button>`).join('')}</div>
   <div class="b-results-line"><span>${plural(list.length, S.ui.offerTab === 'spontanees' ? 'piste spontanée' : 'opportunité', S.ui.offerTab === 'spontanees' ? 'pistes spontanées' : 'opportunités')}</span></div>
-  ${list.length ? `<div class="x-cards">${list.map(offerCard).join('')}</div>` : `<div class="b-empty"><span class="b-empty-icon">${ic('compass')}</span><h3>${S.ui.offerTab === 'spontanees' ? 'Les pistes spontanées arrivent bientôt' : 'Rien dans ce filtre'}</h3><p>${S.ui.offerTab === 'spontanees' ? 'Je te propose des employeurs à contacter à chaque passage.' : 'Change de pastille pour voir les autres offres.'}</p></div>`}`;
+  ${list.length ? `<div class="x-cards">${list.map(o => offerCard(o)).join('')}</div>` : `<div class="b-empty"><span class="b-empty-icon">${ic('compass')}</span><h3>${S.ui.offerTab === 'spontanees' ? 'Les pistes spontanées arrivent bientôt' : 'Rien dans ce filtre'}</h3><p>${S.ui.offerTab === 'spontanees' ? 'Je te propose des employeurs à contacter à chaque passage.' : 'Change de pastille pour voir les autres offres.'}</p></div>`}`}`;
 }
 function opportunitiesHead() {
   return `${heading('Des pistes qui te ressemblent', 'Opportunités', 'Examine les offres, retrouve leurs conditions et choisis celles que tu veux approfondir.')}
   <div class="b-tabs b-opportunity-tabs" role="group"><button class="${S.ui.offerTab === 'offres' ? 'active' : ''}" data-otab="offres">Offres repérées</button><button class="${S.ui.offerTab === 'spontanees' ? 'active' : ''}" data-otab="spontanees">Candidatures spontanées</button><button class="${S.ui.offerTab === 'surveiller' ? 'active' : ''}" data-otab="surveiller">Entreprises à surveiller</button></div>`;
 }
-function offerCard(o) {
-  const st = offerStatus(o), sc = scoreOf(o), dc = daysTo(o.cloture);
+function offerCard(o, compact) {
+  const st = offerStatus(o), sc = scoreOf(o), dc = daysTo(o.cloture), applied = isApplied(o);
   const tags = [];
   if (isNew(o)) tags.push(['new', 'Nouveau']);
   if (hasDocs(o)) tags.push(['ready', 'CV et lettre prêts']);
   if (o.bouge) tags.push(['move', o.bouge]);
   if (dc !== null && dc >= 0 && dc <= 5) tags.push(['move', dc === 0 ? 'Ferme aujourd’hui' : `Ferme dans ${dc} j`]);
-  if (o.trouvePar) tags.push([o.trouvePar === 'Claude' ? 'src-claude' : '', `${o.trouvePar}${o.site ? ' · ' + o.site : ''}`]);
-  return `<button type="button" class="x-card" data-offer="${esc(o.id)}"><span class="x-card-top"><span><strong>${esc(o.poste)}</strong><span class="x-sub" style="display:block">${esc(o.employeur)}${o.commune ? ' · ' + esc(o.commune) : ''}</span></span>${sc !== null ? `<span class="x-score">${sc}<small>/100</small></span>` : ''}</span>
-  ${facts(o)}<span class="x-tags">${tags.map(([c, t]) => `<span class="x-tag ${c}">${esc(t)}</span>`).join('')}</span>
-  <span class="x-card-foot">${badge(st, STAGES)}<span class="x-wait">${o.ajouteeLe ? 'Repérée le ' + esc(fmtD(o.ajouteeLe)) : ''}</span></span></button>`;
+  if (!compact && o.trouvePar) tags.push([o.trouvePar === 'Claude' ? 'src-claude' : '', `${o.trouvePar}${o.site ? ' · ' + o.site : ''}`]);
+  const canApply = !applied && !['ecartee', 'archivee', 'refus'].includes(st) && o.etat !== 'cloturee';
+  return `<article class="x-card x-ocard" data-offer="${esc(o.id)}" tabindex="0" aria-label="${esc(o.poste)} chez ${esc(o.employeur)}"><span class="x-card-top"><span><strong>${esc(o.poste)}</strong><span class="x-sub" style="display:block">${esc(o.employeur)}${o.commune ? ' · ' + esc(o.commune) : ''}</span></span>${sc !== null ? `<span class="x-score">${sc}<small>/100</small></span>` : ''}</span>
+  ${compact ? '' : facts(o)}<span class="x-tags">${tags.map(([c, t]) => `<span class="x-tag ${c}">${esc(t)}</span>`).join('')}</span>
+  <span class="x-card-foot">${badge(st, STAGES)}<span class="x-wait">${o.ajouteeLe ? 'Repérée le ' + esc(fmtD(o.ajouteeLe)) : ''}</span></span>
+  <span class="x-card-actions">${canApply ? `<button type="button" class="x-btn primary" data-oapply="${esc(o.id)}">${ic('send')}Postuler</button>` : applied ? `<span class="x-tag ready">${ic('check')} Postulée</span>` : ''}<button type="button" class="x-btn" data-offer="${esc(o.id)}">${ic('file-text')}Voir la fiche</button></span></article>`;
 }
 function vWatch() {
   const w = S.employeurs.filter(e => e.surveille);
@@ -897,7 +907,7 @@ function allReplies() {
 /* ============ Événements ============ */
 document.addEventListener('click', async e => {
   if (e.target.closest('#x-modal')) return;
-  const t = e.target.closest('[data-go],[data-act],[data-offer],[data-cand],[data-emp],[data-seen],[data-otab],[data-ofilter],[data-cfilter],[data-cview],[data-rtab],[data-rsend],[data-rlater],[data-rno],[data-dtab],[data-efilter],[data-rsub],[data-jobfiche],[data-sugg],[data-esave],[data-rfb],[data-rnext]');
+  const t = e.target.closest('[data-go],[data-act],[data-oapply],[data-oview],[data-offer],[data-cand],[data-emp],[data-seen],[data-otab],[data-ofilter],[data-cfilter],[data-cview],[data-rtab],[data-rsend],[data-rlater],[data-rno],[data-dtab],[data-efilter],[data-rsub],[data-jobfiche],[data-sugg],[data-esave],[data-rfb],[data-rnext]');
   if (!t) return;
   const d = t.dataset;
   if (d.go !== undefined) { S.ui.menu = false; S.ui.q = ''; if (d.go === 'reglage') S.ui.reglage = null; return go(d.go); }
@@ -910,6 +920,8 @@ document.addEventListener('click', async e => {
   if (d.act === 'addJob') return addJob();
   if (d.act === 'allReplies') return allReplies();
   if (d.act === 'logout') return STORE.signOut();
+  if (d.oapply) { const o = S.offres.find(x => x.id === d.oapply); if (o) startApply(o); return; }
+  if (d.oview) { S.ui.offerView = d.oview; try { localStorage.setItem('offerView', d.oview); } catch (er) {} return render(); }
   if (d.offer) return openOffer(d.offer);
   if (d.cand) return openCand(d.cand);
   if (d.emp) return openEmployer(d.emp);
@@ -964,7 +976,7 @@ document.addEventListener('drop', async e => { const col = e.target.closest('[da
 window.addEventListener('hashchange', () => { S.ui.menu = false; render(); window.scrollTo(0, 0); });
 
 /* ============ Démarrage ============ */
-try { S.ui.candView = localStorage.getItem('candView') || 'cartes'; } catch (e) {}
+try { S.ui.candView = localStorage.getItem('candView') || 'cartes'; S.ui.offerView = localStorage.getItem('offerView') || 'cartes'; } catch (e) {}
 function loginView(msg, mode) {
   $('#root').innerHTML = `<div class="x-login"><img src="pwa/icon-192.png" alt="" width="84" height="84"><p class="b-eyebrow">Objectif</p><h1>Recherche d’emploi</h1>
   ${mode === 'nouveau' ? `<p class="b-page-description">Choisis ton nouveau mot de passe.</p><form id="f-pw"><label for="pw1">Nouveau mot de passe</label><input id="pw1" type="password" autocomplete="new-password" minlength="6" required><button class="b-button b-button-primary" type="submit">Enregistrer</button></form>`
@@ -996,3 +1008,4 @@ STORE.session().then(s => { if (/type=recovery/.test(location.hash)) return; s ?
 /* Rafraîchir après fermeture d'une fenêtre si des données ont changé */
 new MutationObserver(() => { if (S._dirty && !document.querySelector('#x-modal')) { S._dirty = false; render(); } }).observe(document.body, { childList: true });
 }
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('article.x-ocard')) { e.preventDefault(); openOffer(e.target.dataset.offer); } });
