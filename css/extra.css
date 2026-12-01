@@ -293,3 +293,25 @@ input,textarea,select{font-size:16px}
 .x-rel-line{margin:4px 0;font-size:.88rem}
 .b-detail-footer{display:flex;justify-content:space-between;gap:10px}
 .x-cand-mails{margin-top:18px}
+/* Zone 5 : Prochaine étape */
+.er-next .er-rubric{margin:14px 0 0}
+.er-next .er-rubric h4{display:flex;align-items:center;gap:8px;font:700 .9rem/1.4 var(--sans);color:#795660;margin:0 0 8px}
+.er-next .er-rubric h4 svg{flex:none;width:16px;height:16px;color:#A4717B}
+.er-next .er-rubric h4 small{margin-left:auto;font-weight:400;font-size:.78rem;color:#8a7a76}
+.x-bul{list-style:none;margin:0;padding:0}
+.x-bul li{position:relative;padding-left:16px;margin:.35rem 0;font-size:.9rem;line-height:1.5;color:#494342}
+.x-bul li::before{content:'';position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:#A4717B}
+.x-task{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;margin:6px 0;border:1px solid #ead8da;border-radius:10px;background:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
+.x-task input{position:absolute;opacity:0;width:1px;height:1px}
+.x-box{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid #c9a7ae;background:#fff;display:grid;place-items:center;margin-top:1px;transition:background .15s,border-color .15s,transform .12s cubic-bezier(.23,1,.32,1)}
+.x-box svg{width:14px;height:14px;color:#fff;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s cubic-bezier(.23,1,.32,1)}
+.x-task:active .x-box{transform:scale(.92)}
+.x-task input:checked+.x-box{background:#9a5763;border-color:#9a5763}
+.x-task input:checked+.x-box svg{opacity:1;transform:none}
+.x-task input:focus-visible+.x-box{outline:2px solid #A4717B;outline-offset:2px}
+.x-task-t{font-size:.9rem;line-height:1.45;color:#494342}
+.x-task input:checked~.x-task-t{color:#8a7a76;text-decoration:line-through;text-decoration-color:#c9a7ae}
+.x-task:has(input:checked){background:#faf5f5}
+.x-qs{list-style:none;margin:0;padding:0}
+.x-qs li{display:flex;gap:10px;align-items:flex-start;margin:7px 0;font-size:.9rem;line-height:1.45;color:#494342}
+.x-qs li span{flex:none;width:20px;height:20px;border-radius:50%;background:#F5EAEC;color:#795660;font:700 .75rem/20px var(--sans);text-align:center;margin-top:1px}
