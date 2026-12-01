@@ -342,7 +342,7 @@ function renderSheet(o0, c) {
     ${sc !== null ? `<div class="x-scorebox"><div class="x-scorehead"><b>${sc}</b><span>/100 · ${sc >= 90 ? 'Exceptionnelle' : sc >= 80 ? 'Excellente' : sc >= 65 ? 'Bonne' : sc >= 50 ? 'Secondaire' : 'Faible'}</span></div>
       <div class="x-bars">${SCORE_PARTS.map(([k, l, max]) => { const v = Number((o.score || {})[k]); return isNaN(v) ? '' : `<div class="x-bar"><span>${l}</span><span class="x-track"><i style="width:${Math.min(100, v / max * 100)}%"></i></span><span>${v}/${max}</span></div>`; }).join('')}</div></div>` : ''}
     ${(o.criteres || []).length ? `<div class="er-facts" style="margin-top:16px"><h3>Mes critères</h3><ul class="x-crit">${o.criteres.map(c => `<li><span class="${esc(c.etat)}">${ic(c.etat === 'ok' ? 'list-checks' : c.etat === 'bloquant' ? 'x' : 'eye')}</span><span><strong>${esc(c.nom)}</strong>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span></li>`).join('')}</ul></div>` : ''}
-    <div class="b-detail-links"><h3>Documents et liens</h3>${o.source ? `<p class="er-source">${esc(o.source)}</p>` : ''}
+    <div class="b-detail-links"><h3>Documents et liens</h3>
       ${safeUrl(o.url) ? `<a class="x-linkcard" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer"><span class="x-lc-ic">${ic('external-link')}</span><span class="x-lc-tx"><b>Voir l’annonce</b><small>${esc((() => { try { return new URL(o.url).hostname.replace(/^www\./, ''); } catch (e) { return 'Site de l’offre'; } })())}</small></span>${ic('chevron-right')}</a>` : ''}
       ${!isCand || hasDoc(o, 'cv') ? docLine(o, 'cv', 'file-pen-line', 'CV adapté') : ''}
       ${!isCand || hasDoc(o, 'ats') ? docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)') : ''}
@@ -361,7 +361,7 @@ function renderSheet(o0, c) {
       <label for="c-st">Nouveau statut</label><select id="c-st">${Object.entries(CAND).map(([k, [l]]) => `<option value="${k}" ${k === cst ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label for="c-date">Date</label><input id="c-date" type="date" value="${iso(new Date())}">
       <label for="c-com">Commentaire</label><input id="c-com" placeholder="Appel de la RH, entretien proposé le 12/12">
-      <button type="button" class="b-button b-button-primary" data-cst style="width:100%;margin-top:12px">Mettre à jour le statut</button></section>
+      <button type="button" class="b-button b-button-primary" data-cst style="width:100%;margin-top:12px">Mettre à jour le statut</button><button type="button" class="x-del-link" data-cdel>Supprimer la candidature</button></section>
     <section class="b-choice-editor x-cand-mails"><h3>Mails</h3>${(c.gmailThreads || []).length ? c.gmailThreads.map(t => `<a class="x-linkcard" href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(t.id)}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('messages-square')}</span><span class="x-lc-tx"><b>${esc(t.sujet || 'Échange')}</b><small>${esc([t.de, fmtD(t.date)].filter(Boolean).join(' · '))}</small></span>${ic('chevron-right')}</a>`).join('') : '<p class="x-empty-small">Aucun mail relié pour l’instant.</p>'}
       ${rels.length ? `<h4 class="x-mini-title">Relances</h4>${rels.map(r => `<p class="x-rel-line">${esc(fmtD(r.echeance || r.dateEnvoi))} · ${esc({ a_decider: 'À décider', a_venir: 'À venir', faites: 'Faite' }[relGroup(r)])}</p>`).join('')}` : ''}</section>`
     : applied ? `<section class="b-choice-editor"><h3>Mon choix</h3><p>${badge(st, STAGES)}</p>${(() => { const cc = S.candidatures.find(x => x.offreId === o.id) || S.candidatures.find(x => linkedOffer(x) === o); return cc ? `<button type="button" class="b-button b-button-secondary" data-opencand="${esc(cc.id)}" style="width:100%;margin-top:8px">Voir ma candidature</button>` : ''; })()}</section>`
@@ -375,7 +375,7 @@ function renderSheet(o0, c) {
     <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${[...hist].reverse().map((h, i) => `<li class="eli-slot" data-open="${i === 0}"><span class="eli-marker"></span><span class="er-event"><span class="er-event-name">${esc(h.ev)}</span><small>${esc(histDate(h.date))}${h.note ? ' · ' + esc(h.note) : h.par && h.par !== 'Eli' ? ' · ' + esc(h.par) : ''}</small></span></li>`).join('')}</ul></section>
 
   </aside></div>
-  <footer class="b-detail-footer">${isCand ? `<button type="button" class="b-button b-button-small b-button-secondary" data-cdel>Supprimer la candidature</button>` : ''}<button type="button" class="b-button b-button-small b-button-secondary" data-close>Fermer</button></footer></div></div></div>`;
+</div></div></div>`;
   closeModal();
   const d = document.createElement('dialog'); d.className = 'b-dialog er-live-modal'; d.id = 'x-modal'; d.innerHTML = html;
   document.body.appendChild(d); d.showModal();
