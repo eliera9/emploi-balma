@@ -335,3 +335,6 @@ input,textarea,select{font-size:16px}
 .er-history .eli-slot:not([data-open="true"]) .er-event-name{color:#5d5553}
 .er-history .eli-slot::before,.er-history .eli-slot::after,.er-history .eli-marker::before,.er-history .eli-marker::after,.er-history .er-event::before,.er-history .er-event::after{display:none!important;content:none!important}
 .b-detail-aside .er-next{margin-top:22px}
+/* Titres en prune */
+.er-dialog #balma-detail-title,.er-dialog .b-detail h2{color:#6E4A57}
+.er-dialog .b-detail-main h3,.er-dialog .b-detail-aside h3,.er-dialog .er-facts h3,.er-dialog .b-detail-links h3{color:#6E4A57}
