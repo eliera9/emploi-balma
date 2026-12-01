@@ -322,3 +322,4 @@ input,textarea,select{font-size:16px}
 .x-actions .x-task:has(input:checked){background:none}
 .x-actions .x-box{border-radius:50%;width:21px;height:21px}
 .er-next .er-rubric>h4,.x-prog{align-self:stretch;width:100%;box-sizing:border-box}
+.x-actions .x-box{background:#F5EAEC;border-color:#d8bfc4}.x-actions .x-task input:checked+.x-box{background:#9a5763;border-color:#9a5763}
