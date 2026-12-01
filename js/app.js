@@ -294,7 +294,7 @@ function openOffer(id) {
   if (!o.vue) patch('offres/' + o.id, { vue: true });
   const st = offerStatus(o), applied = isApplied(o), sc = scoreOf(o);
   const emp = findEmployer(o.employeur), others = candsForEmployer(o.employeur);
-  const missions = Array.isArray(o.missions) ? o.missions : String(o.missions || '').split(/\s*[;,]\s*|\n/).filter(Boolean);
+  const missions = Array.isArray(o.missions) ? o.missions : String(o.missions || '').split(/\s*;\s*|\n|\.\s+(?=[A-ZÉÈÀ])|,\s+(?![^()]*\))(?=[^\d])/).map(x => x.trim().replace(/\.$/, '')).filter(Boolean).map(x => x.charAt(0).toUpperCase() + x.slice(1));
   const actions = o.actions || (o.manquant ? [{ t: o.manquant, done: false }] : []);
   const hist = [...(o.historique || [])]; if (!hist.length) hist.push({ date: o.ajouteeLe, ev: 'Offre repérée' });
   const docs = o.docs || {};
@@ -309,7 +309,7 @@ function openOffer(id) {
       ${missions.length ? `<div class="er-missions"><dt>${ic('list-checks')}Missions</dt><dd><ul>${missions.slice(0, 8).map(m => `<li>${esc(m)}</li>`).join('')}</ul></dd></div>` : ''}
       <div><dt>${ic('briefcase-business')}Contrat</dt><dd>${esc(o.contrat || 'Non précisé')}</dd></div>
       <div><dt>${ic('wallet')}Salaire</dt><dd>${esc(o.salaire || 'Non publié')}</dd></div>
-      <div><dt>${ic('clock3')}Horaires</dt><dd>${esc([o.horaires || o.joursHoraires, o.heures ? o.heures + ' h/sem.' : ''].filter(Boolean).join(' · ') || 'Non précisés')}</dd></div>
+      <div><dt>${ic('clock3')}Horaires</dt><dd>${esc([o.horaires || o.joursHoraires, o.heures && !/\d\s*h\s*(\/|par)\s*sem/i.test(o.horaires || o.joursHoraires || '') ? o.heures + ' h/sem.' : ''].filter(Boolean).join(' · ') || 'Non précisés')}</dd></div>
       <div><dt>${ic('route')}Accessibilité</dt><dd>${esc(o.accessibilite || 'Non évaluée')}</dd></div>
       ${o.analyse || o.note ? `<div class="er-extra-notes"><dt>${ic('notebook-pen')}Note en plus</dt><dd>${esc(o.note || o.analyse)}</dd></div>` : ''}
     </dl></div>

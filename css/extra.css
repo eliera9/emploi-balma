@@ -229,3 +229,11 @@ input,textarea,select{font-size:16px}
 .b-detail-header .er-place-date{display:inline-flex;align-items:center;gap:12px;min-width:0}
 .b-detail-header .er-meta-pair{display:inline-flex;align-items:center;gap:5px}
 .b-detail-header .er-meta-pair svg{flex:none;width:14px;height:14px}
+/* Fiche : zone « Les informations du suivi » */
+.er-facts .b-detail-fields dt{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;color:#795660;font:700 .9rem/1.4 var(--sans);margin-bottom:6px;text-align:center}
+.er-facts .b-detail-fields dt svg{flex:none;width:16px;height:16px;color:#A4717B}
+.er-facts .b-detail-fields dd{color:#494342;font-size:.93rem;line-height:1.55;white-space:normal}
+.er-facts .b-detail-fields>.er-missions{grid-column:1/-1}
+.er-facts .er-missions dd ul{margin:0;padding:0;list-style:none}
+.er-facts .er-missions dd li{position:relative;padding-left:16px;margin:.3rem 0}
+.er-facts .er-missions dd li::before{content:'';position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:#A4717B}
