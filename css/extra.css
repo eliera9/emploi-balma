@@ -239,3 +239,11 @@ input,textarea,select{font-size:16px}
 .er-facts .er-missions dd li::before{content:'';position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:#A4717B}
 .er-facts .b-detail-fields dd.x-pre{white-space:pre-line}
 .er-facts .b-detail-fields>.er-ref{grid-column:1/-1}
+/* Fiche zone 2 : réponses centrées sous leur intitulé (sauf missions) */
+.er-facts .b-detail-fields>div:not(.er-missions) dd{text-align:center}
+.er-facts .x-dots{list-style:none;margin:0;padding:0}
+.er-facts .x-dots li{margin:.15rem 0}
+.er-facts .x-dots li::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:#A4717B;margin-right:7px;vertical-align:middle}
+.er-facts .x-ref-txt{display:block}
+.er-facts .x-ref-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+.er-facts .x-ref-links .x-btn svg{width:14px;height:14px}
