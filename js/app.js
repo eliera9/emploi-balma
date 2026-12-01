@@ -311,6 +311,13 @@ function openOffer(id) {
       <div><dt>${ic('wallet')}Salaire</dt><dd>${esc(o.salaire || 'Non publié')}</dd></div>
       <div><dt>${ic('clock3')}Horaires</dt><dd>${esc([o.horaires || o.joursHoraires, o.heures && !/\d\s*h\s*(\/|par)\s*sem/i.test(o.horaires || o.joursHoraires || '') ? o.heures + ' h/sem.' : ''].filter(Boolean).join(' · ') || 'Non précisés')}</dd></div>
       <div><dt>${ic('route')}Accessibilité</dt><dd>${esc(o.accessibilite || 'Non évaluée')}</dd></div>
+      <div><dt>${ic('house')}Télétravail</dt><dd>${esc(o.teletravail || 'Non précisé')}</dd></div>
+      <div><dt>${ic('calendar-days')}Dates</dt><dd class="x-pre">${esc((() => { const d = daysTo(o.cloture); const parts = []; if (o.publiee) parts.push('Publiée le ' + fmtD(o.publiee)); if (o.cloture) parts.push('Clôture le ' + fmtD(o.cloture) + (d !== null && d >= 0 ? (d === 0 ? ' (aujourd’hui)' : ` (dans ${d} j)`) : '')); return parts.join('\n') || 'Non précisées'; })())}</dd></div>
+      <div><dt>${ic('graduation-cap')}Profil demandé</dt><dd>${esc(o.profilDemande || 'Non précisé')}</dd></div>
+      <div><dt>${ic('gift')}Avantages</dt><dd>${esc(o.avantages || 'Non précisés')}</dd></div>
+      <div><dt>${ic('shapes')}Famille de métier</dt><dd>${esc(o.famille || 'Non classée')}</dd></div>
+      <div><dt>${ic('user-round')}Contact recruteur</dt><dd>${o.contact || o.email ? esc([o.contact, o.email].filter(Boolean).join(' · ')) : 'Non publié'}</dd></div>
+      <div class="er-ref"><dt>${ic('hash')}Référence et source</dt><dd>${esc([o.reference, o.source].filter(Boolean).join(' · ') || 'Non précisées')}</dd></div>
       ${o.analyse || o.note ? `<div class="er-extra-notes"><dt>${ic('notebook-pen')}Note en plus</dt><dd>${esc(o.note || o.analyse)}</dd></div>` : ''}
     </dl></div>
     ${sc !== null ? `<div class="x-scorebox"><div class="x-scorehead"><b>${sc}</b><span>/100 · ${sc >= 90 ? 'Exceptionnelle' : sc >= 80 ? 'Excellente' : sc >= 65 ? 'Bonne' : sc >= 50 ? 'Secondaire' : 'Faible'}</span></div>

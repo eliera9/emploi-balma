@@ -237,3 +237,5 @@ input,textarea,select{font-size:16px}
 .er-facts .er-missions dd ul{margin:0;padding:0;list-style:none}
 .er-facts .er-missions dd li{position:relative;padding-left:16px;margin:.3rem 0}
 .er-facts .er-missions dd li::before{content:'';position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:#A4717B}
+.er-facts .b-detail-fields dd.x-pre{white-space:pre-line}
+.er-facts .b-detail-fields>.er-ref{grid-column:1/-1}
