@@ -299,8 +299,8 @@ function openOffer(id) {
   const hist = [...(o.historique || [])]; if (!hist.length) hist.push({ date: o.ajouteeLe, ev: 'Offre repérée' });
   const docs = o.docs || {};
   const html = `<div class="er-device"><div class="er-window" data-palette="rose"><div class="er-dialog b-detail">
-  <header class="b-detail-header"><div><nav class="site-path"><button type="button" data-close>Opportunités</button>${ic('chevron-right')}<span>Fiche</span></nav>
-    <details class="b-employer-history"><summary><span>${esc(o.employeur)}</span>${ic('chevron-down')}</summary><section><h3>Mes candidatures chez cet employeur</h3>${others.length ? `<ul>${others.map(c => `<li>${esc(c.poste)} · ${esc(fmtD(c.dateEnvoi))} · ${esc(CAND[candStatus(c)][0])}</li>`).join('')}</ul>` : '<p>Aucune candidature enregistrée pour cette entreprise.</p>'}</section></details>
+  <header class="b-detail-header"><div><div class="x-path-line"><nav class="site-path"><button type="button" data-close>Opportunités</button>${ic('chevron-right')}<span>Fiche</span>${ic('chevron-right')}</nav>
+    <details class="b-employer-history"><summary><span>${esc(o.employeur)}</span>${ic('chevron-down')}</summary><section><h3>Mes candidatures chez cet employeur</h3>${others.length ? `<ul>${others.map(c => `<li>${esc(c.poste)} · ${esc(fmtD(c.dateEnvoi))} · ${esc(CAND[candStatus(c)][0])}</li>`).join('')}</ul>` : '<p>Aucune candidature enregistrée pour cette entreprise.</p>'}</section></details></div>
     <h2 id="balma-detail-title">${esc(o.poste)}</h2>
     <div class="b-detail-heading-meta">${badge(st, STAGES)}<span class="er-place-date">${o.commune ? `<span class="er-meta-pair">${ic('map-pin')}${esc(o.commune)}</span>` : ''}<span class="er-meta-pair">${ic('calendar-days')}${esc(fmtD(o.ajouteeLe || o.publiee))}</span></span></div></div>
     <button type="button" class="b-icon-btn" data-close aria-label="Fermer">${ic('x')}</button></header>

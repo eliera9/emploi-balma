@@ -219,3 +219,13 @@ input,textarea,select{font-size:16px}
 .x-col .x-card-actions{margin-top:4px;padding-top:8px}
 .x-col .x-card-actions .x-btn{padding:7px 10px;font-size:.82rem}
 .b-opportunity-tabs+.x-kpis{margin-top:18px}
+/* Fiche : en-tête sur une ligne */
+.x-path-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:#574642;font-size:.92rem}
+.x-path-line .site-path{display:inline-flex;flex-wrap:nowrap;white-space:nowrap}
+.x-path-line .b-employer-history{margin:0}
+.x-path-line .b-employer-history[open]{flex-basis:100%}
+.b-detail-header .b-detail-heading-meta{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.b-detail-header .b-detail-heading-meta::-webkit-scrollbar{display:none}
+.b-detail-header .er-place-date{display:inline-flex;align-items:center;gap:12px;min-width:0}
+.b-detail-header .er-meta-pair{display:inline-flex;align-items:center;gap:5px}
+.b-detail-header .er-meta-pair svg{flex:none;width:14px;height:14px}
