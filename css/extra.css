@@ -343,3 +343,4 @@ input,textarea,select{font-size:16px}
 .er-dialog .b-detail-aside{background:#F8F1F2;border-color:#ead8da}
 .er-history .eli-marker{box-shadow:0 0 0 3px #F8F1F2}
 .x-del-link{display:block;margin:12px auto 0;background:none;border:0;color:#8a7a76;font:inherit;font-size:.82rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.x-status-zone select,.x-status-zone input{background:#F5EAEC!important;border-color:#e3cdd3!important;color:#494342}.x-status-zone input::placeholder{color:#a8918f}.x-status-zone select:focus,.x-status-zone input:focus{outline:2px solid #A4717B;outline-offset:1px}
