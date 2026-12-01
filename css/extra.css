@@ -338,3 +338,7 @@ input,textarea,select{font-size:16px}
 /* Titres en prune */
 .er-dialog #balma-detail-title,.er-dialog .b-detail h2{color:#6E4A57}
 .er-dialog .b-detail-main h3,.er-dialog .b-detail-aside h3,.er-dialog .er-facts h3,.er-dialog .b-detail-links h3{color:#6E4A57}
+/* Fonds de la fiche : variante B */
+.er-dialog .b-detail-header{background:linear-gradient(135deg,#EFDDE2,#F8EFF1);border-color:#e3cdd3}
+.er-dialog .b-detail-aside{background:#F8F1F2;border-color:#ead8da}
+.er-history .eli-marker{box-shadow:0 0 0 3px #F8F1F2}
