@@ -325,9 +325,9 @@ function openOffer(id) {
     ${(o.criteres || []).length ? `<div class="er-facts" style="margin-top:16px"><h3>Mes critères</h3><ul class="x-crit">${o.criteres.map(c => `<li><span class="${esc(c.etat)}">${ic(c.etat === 'ok' ? 'list-checks' : c.etat === 'bloquant' ? 'x' : 'eye')}</span><span><strong>${esc(c.nom)}</strong>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span></li>`).join('')}</ul></div>` : ''}
     <div class="b-detail-links"><h3>Documents et liens</h3>${o.source ? `<p class="er-source">${esc(o.source)}</p>` : ''}
       ${safeUrl(o.url) ? `<a class="x-linkcard" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer"><span class="x-lc-ic">${ic('external-link')}</span><span class="x-lc-tx"><b>Voir l’annonce</b><small>${esc((() => { try { return new URL(o.url).hostname.replace(/^www\./, ''); } catch (e) { return 'Site de l’offre'; } })())}</small></span>${ic('chevron-right')}</a>` : ''}
-      ${docLine(o, 'cv', 'file-pen-line', 'CV adapté', '<button class="x-btn" data-redo="cv">' + ic('refresh-cw') + 'Refaire</button>')}
-      ${docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)', '')}
-      ${docLine(o, 'lettre', 'file-text', 'Lettre de motivation adaptée', '<button class="x-btn" data-edit-letter>' + ic('pencil-line') + 'Retoucher</button><button class="x-btn" data-redo="lettre">' + ic('refresh-cw') + 'Refaire</button>')}
+      ${docLine(o, 'cv', 'file-pen-line', 'CV adapté')}
+      ${docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)')}
+      ${docLine(o, 'lettre', 'file-text', 'Lettre de motivation adaptée')}
       ${o.mail && o.mail.corps ? `<div class="er-doc">${ic('messages-square')}<span>Message d’accompagnement<small>${esc(o.mail.objet || '')}</small></span></div><div class="x-docrow"><button class="x-btn" data-copy="mail">${ic('file-text')}Copier le message</button></div>` : ''}
       ${(o.formulaire || []).length ? `<details class="er-source-data"><summary>Réponses prêtes pour le formulaire</summary>${o.formulaire.map((f, i) => `<div style="margin:10px 0"><strong style="display:block;font-size:.9rem">${esc(f.q)}</strong><p style="margin:4px 0 6px;white-space:pre-wrap">${esc(f.r)}</p><button class="x-btn" data-copy="form-${i}">Copier</button></div>`).join('')}</details>` : ''}
       ${safeUrl(docs.dossierDrive) ? `<a class="x-linkcard" href="${esc(docs.dossierDrive)}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('folder-open')}</span><span class="x-lc-tx"><b>Dossier de la candidature</b><small>Google Drive · ${['cv', 'ats', 'lettre'].filter(k => hasDoc(o, k)).map(k => ({ cv: 'CV', ats: 'CV ATS', lettre: 'lettre' })[k]).join(', ').replace(/, ([^,]*)$/, ' et $1') || 'tes documents'}</small></span>${ic('chevron-right')}</a>` : ''}
@@ -364,6 +364,7 @@ function openOffer(id) {
     if (t.dataset.preview) return previewDoc(o, t.dataset.preview, d);
     if (t.dataset.dl) return downloadDoc(o, t.dataset.dl);
     if (t.dataset.copy) { const txt = t.dataset.copy === 'mail' ? `${o.mail.objet ? 'Objet : ' + o.mail.objet + '\n\n' : ''}${o.mail.corps}` : o.formulaire[+t.dataset.copy.split('-')[1]].r; return copyText(txt); }
+    { const mn = t.closest('details.x-menu'); if (mn) mn.open = false; }
     if (t.hasAttribute('data-edit-letter')) return editLetter(o);
     if (t.dataset.redo) return redoDoc(o, t.dataset.redo);
     if (t.dataset.emp) { closeModal(); return openEmployer(t.dataset.emp); }
@@ -374,11 +375,14 @@ async function copyText(t) { try { await navigator.clipboard.writeText(t); toast
 const DOC_NOMS = { cv: 'CV.pdf', ats: 'CV_ATS.pdf', lettre: 'Lettre_de_motivation.pdf' };
 const driveId = (o, kind) => { const id = ((o.docs || {})[kind + 'Id'] || '').trim(); return /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : ''; };
 const hasDoc = (o, kind) => { const d = o.docs || {}; return !!(d[kind + 'Fichier'] || safeUrl(d[kind + 'Url']) || driveId(o, kind)); };
-function docLine(o, kind, icon, label, extra) {
+function docLine(o, kind, icon, label) {
   const d = o.docs || {}; const ok = hasDoc(o, kind);
   if (!ok && kind === 'ats') return '';
-  return `<div class="er-doc">${ic(icon)}<span>${esc(label)}<small>${ok ? esc(d[kind + 'Nom'] || DOC_NOMS[kind]) : 'Je le prépare au prochain passage'}</small></span></div>
-      <div class="x-docrow">${ok ? `<button class="x-btn primary" data-dl="${kind}">${ic('download')}Télécharger</button><button class="x-btn" data-preview="${kind}">${ic('eye')}Aperçu</button>` : ''}${extra}</div>`;
+  const items = [];
+  if (kind === 'lettre') items.push(`<button type="button" class="x-menu-it" data-edit-letter>${ic('pencil-line')}<span>Retoucher le texte<small>Tu corriges toi-même</small></span></button>`);
+  items.push(`<button type="button" class="x-menu-it" data-redo="${kind}">${ic('refresh-cw')}<span>Demander à Claude de refaire<small>Avec ta consigne</small></span></button>`);
+  return `<div class="er-doc x-docline">${ic(icon)}<span>${esc(label)}<small>${ok ? esc(d[kind + 'Nom'] || DOC_NOMS[kind]) : 'Je le prépare au prochain passage'}</small></span>${ok ? `<button type="button" class="x-eye" data-preview="${kind}" aria-label="Aperçu de ${esc(label)}">${ic('eye')}</button>` : ''}</div>
+      <div class="x-docrow">${ok ? `<button class="x-btn primary" data-dl="${kind}">${ic('download')}Télécharger</button>` : ''}<details class="x-menu"><summary class="x-btn">${ic('pencil-line')}Modifier${ic('chevron-down')}</summary><div class="x-menu-pop">${items.join('')}</div></details></div>`;
 }
 async function docUrl(o, kind) {
   const docs = o.docs || {}; if (docs[kind + 'Fichier']) { try { const f = await STORE.fichier(docs[kind + 'Fichier']); return URL.createObjectURL(f.blob); } catch (e) { return ''; } }
@@ -409,7 +413,7 @@ function editLetter(o) {
   });
 }
 function redoDoc(o, kind) {
-  modal(`<h2>${kind === 'cv' ? 'Refaire le CV' : 'Refaire la lettre'}</h2><p class="b-page-description">Dis-moi ce que tu veux changer. ${kind === 'lettre' && S.sample ? 'Je réécris la lettre tout de suite.' : 'Je le refais au prochain passage.'}</p>
+  modal(`<h2>${{ cv: 'Refaire le CV', ats: 'Refaire le CV version ATS', lettre: 'Refaire la lettre' }[kind]}</h2><p class="b-page-description">Dis-moi ce que tu veux changer. ${kind === 'lettre' && S.sample ? 'Je réécris la lettre tout de suite.' : 'Je le refais au prochain passage.'}</p>
   <label>Le ton</label><div class="x-chips">${['Plus courte','Plus chaleureuse','Plus formelle','Plus concrète'].map(t => `<button class="x-chip" data-tone="${t}">${t}</button>`).join('')}</div>
   <label for="rq">Ta demande</label><textarea id="rq" placeholder="Mets davantage en avant mon expérience d’organisation administrative."></textarea>
   <div id="rd-out"></div><div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Fermer</button><button class="b-button b-button-primary" data-ok>${kind === 'lettre' && S.sample ? 'Réécrire' : 'Demander'}</button></div>`, m => {
@@ -1016,3 +1020,4 @@ STORE.session().then(s => { if (/type=recovery/.test(location.hash)) return; s ?
 new MutationObserver(() => { if (S._dirty && !document.querySelector('#x-modal')) { S._dirty = false; render(); } }).observe(document.body, { childList: true });
 }
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('article.x-ocard')) { e.preventDefault(); openOffer(e.target.dataset.offer); } });
+document.addEventListener('click', e => { document.querySelectorAll('details.x-menu[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }); });
