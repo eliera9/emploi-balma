@@ -373,7 +373,7 @@ function renderSheet(o0, c) {
       ${(o.questions || []).length ? `<section class="er-rubric"><h4>${ic('messages-square')}Les questions à poser</h4><ul class="x-qs">${o.questions.map(q => `<li><span>?</span>${esc(q)}</li>`).join('')}</ul></section>` : ''}
     </section>` : ''}
     <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${[...hist].reverse().map((h, i) => `<li class="eli-slot" data-open="${i === 0}"><span class="eli-marker"></span><span class="er-event"><span class="er-event-name">${esc(h.ev)}</span><small>${esc(histDate(h.date))}${h.note ? ' · ' + esc(h.note) : h.par && h.par !== 'Eli' ? ' · ' + esc(h.par) : ''}</small></span></li>`).join('')}</ul></section>
-    <details class="er-personal" ${o.notes ? 'open' : ''}><summary>Mes notes personnelles</summary><section class="b-note-editor"><textarea id="o-note" placeholder="Une question, un détail important, ton ressenti…" rows="5" maxlength="10000">${esc(o.notes || '')}</textarea><button class="b-button b-button-secondary b-full" data-save-note>${ic('notebook-pen')}Enregistrer ma note</button></section></details>
+
   </aside></div>
   <footer class="b-detail-footer">${isCand ? `<button type="button" class="b-button b-button-small b-button-secondary" data-cdel>Supprimer la candidature</button>` : ''}<button type="button" class="b-button b-button-small b-button-secondary" data-close>Fermer</button></footer></div></div></div>`;
   closeModal();
