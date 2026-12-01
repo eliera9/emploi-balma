@@ -323,3 +323,14 @@ input,textarea,select{font-size:16px}
 .x-actions .x-box{border-radius:50%;width:21px;height:21px}
 .er-next .er-rubric>h4,.x-prog{align-self:stretch;width:100%;box-sizing:border-box}
 .x-actions .x-box{background:#F5EAEC;border-color:#d8bfc4}.x-actions .x-task input:checked+.x-box{background:#9a5763;border-color:#9a5763}
+/* Zone 6 : historique en frise (comme l'ancienne appli) */
+.er-history .er-log{list-style:none;margin:6px 0 0;padding:0;position:relative}
+.er-history .er-log::before{content:'';position:absolute;left:4px;top:10px;bottom:24px;width:1px;background:#e8dcdc}
+.er-history .eli-slot{display:flex;align-items:flex-start;gap:14px;padding:0 0 18px;position:relative}
+.er-history .eli-marker{flex:none;width:9px;height:9px;border-radius:50%;background:#d9cfcd;margin-top:8px;position:relative;z-index:1;box-shadow:0 0 0 3px #fcf8f6}
+.er-history .eli-slot[data-open="true"] .eli-marker{background:#795660}
+.er-history .er-event{display:block;min-width:0}
+.er-history .er-event-name{display:block;font-size:.98rem;line-height:1.4;color:#494342}
+.er-history .er-event small{display:block;margin-top:6px;font-size:.85rem;color:#8a7a76;line-height:1.4}
+.er-history .eli-slot:not([data-open="true"]) .er-event-name{color:#5d5553}
+.er-history .eli-slot::before,.er-history .eli-slot::after,.er-history .eli-marker::before,.er-history .eli-marker::after,.er-history .er-event::before,.er-history .er-event::after{display:none!important;content:none!important}

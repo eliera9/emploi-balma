@@ -298,6 +298,14 @@ function linkedOffer(c) {
   const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   return S.offres.find(o => o.id === c.offreId) || S.offres.find(o => norm(o.employeur) === norm(c.entreprise) && norm(o.poste) === norm(c.poste)) || null;
 }
+function histDate(d) {
+  if (!d) return '';
+  const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/) || String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!m) return String(d);
+  const [y, mo, da] = m[1].length === 4 ? [+m[1], +m[2], +m[3]] : [+m[3], +m[2], +m[1]];
+  const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][mo - 1];
+  return `${da} ${mois}${y !== new Date().getFullYear() ? ' ' + y : ''}`;
+}
 function renderSheet(o0, c) {
   const isCand = !!c, offre = isCand ? linkedOffer(c) : o0;
   const o = isCand ? { ...(offre || {}), id: offre ? offre.id : '', poste: c.poste || (offre || {}).poste, employeur: c.entreprise || (offre || {}).employeur, commune: c.lieu || (offre || {}).commune, contrat: c.contrat || (offre || {}).contrat, salaire: c.salaire || (offre || {}).salaire, url: safeUrl(c.url) ? c.url : (offre || {}).url, email: (offre || {}).email || (/@/.test(c.contact || '') ? c.contact : ''), contact: (offre || {}).contact || (!/@/.test(c.contact || '') ? c.contact : ''), source: (offre || {}).source || c.via, ajouteeLe: c.dateEnvoi || (offre || {}).ajouteeLe, notes: c.mesNotes || '', analyse: [c.notes, c.suivi].filter(Boolean).join('\n\n') || (offre || {}).analyse } : o0;
@@ -364,7 +372,7 @@ function renderSheet(o0, c) {
       ${actions.length ? `<section class="er-rubric x-actions"><h4>${ic('list-checks')}Actions à faire<small>${actions.filter(a => a.done).length} sur ${actions.length} faite${actions.filter(a => a.done).length > 1 ? 's' : ''}</small></h4><div class="x-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${actions.length}" aria-valuenow="${actions.filter(a => a.done).length}"><i style="width:${Math.round(actions.filter(a => a.done).length / actions.length * 100)}%"></i></div>${actions.map((a, i) => `<label class="x-task"><input type="checkbox" data-task="${i}" ${a.done ? 'checked' : ''}><span class="x-box" aria-hidden="true">${ic('check')}</span><span class="x-task-t">${esc(a.t)}</span></label>`).join('')}</section>` : ''}
       ${(o.questions || []).length ? `<section class="er-rubric"><h4>${ic('messages-square')}Les questions à poser</h4><ul class="x-qs">${o.questions.map(q => `<li><span>?</span>${esc(q)}</li>`).join('')}</ul></section>` : ''}
     </section>` : ''}
-    <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${[...hist].reverse().map((h, i) => `<li class="eli-slot" data-open="${i === 0}"><span class="eli-marker"></span><span class="er-event"><span class="er-event-name">${esc(h.ev)}</span><small>${esc(fmtD(h.date))}${h.note ? ' · ' + esc(h.note) : ''}</small></span></li>`).join('')}</ul></section>
+    <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${[...hist].reverse().map((h, i) => `<li class="eli-slot" data-open="${i === 0}"><span class="eli-marker"></span><span class="er-event"><span class="er-event-name">${esc(h.ev)}</span><small>${esc(histDate(h.date))}${h.note ? ' · ' + esc(h.note) : h.par && h.par !== 'Eli' ? ' · ' + esc(h.par) : ''}</small></span></li>`).join('')}</ul></section>
     <details class="er-personal" ${o.notes ? 'open' : ''}><summary>Mes notes personnelles</summary><section class="b-note-editor"><textarea id="o-note" placeholder="Une question, un détail important, ton ressenti…" rows="5" maxlength="10000">${esc(o.notes || '')}</textarea><button class="b-button b-button-secondary b-full" data-save-note>${ic('notebook-pen')}Enregistrer ma note</button></section></details>
   </aside></div>
   <footer class="b-detail-footer">${isCand ? `<button type="button" class="b-button b-button-small b-button-secondary" data-cdel>Supprimer la candidature</button>` : ''}<button type="button" class="b-button b-button-small b-button-secondary" data-close>Fermer</button></footer></div></div></div>`;
