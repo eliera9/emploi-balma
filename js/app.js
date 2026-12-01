@@ -352,7 +352,6 @@ function renderSheet(o0, c) {
       ${safeUrl(docs.dossierDrive) ? `<a class="x-linkcard" href="${esc(docs.dossierDrive)}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('folder-open')}</span><span class="x-lc-tx"><b>Dossier de la candidature</b><small>Google Drive · ${['cv', 'ats', 'lettre'].filter(k => hasDoc(o, k)).map(k => ({ cv: 'CV', ats: 'CV ATS', lettre: 'lettre' })[k]).join(', ').replace(/, ([^,]*)$/, ' et $1') || 'tes documents'}</small></span>${ic('chevron-right')}</a>` : ''}
       <div id="x-doc-preview"></div>
     </div>
-    ${emp || others.length ? `<div class="x-employer"><h4>${esc(o.employeur)}</h4>${emp ? `${emp.activite ? `<p>${esc(emp.activite)}</p>` : ''}${emp.taille ? `<p>Taille : ${esc(emp.taille)}</p>` : ''}${emp.avis ? `<p>Avis : ${esc(emp.avis)}</p>` : ''}` : ''}<p>${others.length ? `${plural(others.length, 'candidature')} chez cet employeur` : 'Première candidature chez cet employeur'}</p>${emp ? `<button class="x-link" data-emp="${esc(emp.id)}">Ouvrir la fiche employeur</button>` : ''}</div>` : ''}
   </section>
   <aside class="b-detail-aside">
     ${isCand ? `<section class="b-choice-editor x-status-zone"><h3>Statut de ma candidature</h3>
