@@ -292,17 +292,28 @@ function vWatch() {
 function openOffer(id) {
   const o = S.offres.find(x => x.id === id); if (!o) return;
   if (!o.vue) patch('offres/' + o.id, { vue: true });
+  renderSheet(o, null);
+}
+function linkedOffer(c) {
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  return S.offres.find(o => o.id === c.offreId) || S.offres.find(o => norm(o.employeur) === norm(c.entreprise) && norm(o.poste) === norm(c.poste)) || null;
+}
+function renderSheet(o0, c) {
+  const isCand = !!c, offre = isCand ? linkedOffer(c) : o0;
+  const o = isCand ? { ...(offre || {}), id: offre ? offre.id : '', poste: c.poste || (offre || {}).poste, employeur: c.entreprise || (offre || {}).employeur, commune: c.lieu || (offre || {}).commune, contrat: c.contrat || (offre || {}).contrat, salaire: c.salaire || (offre || {}).salaire, url: safeUrl(c.url) ? c.url : (offre || {}).url, email: (offre || {}).email || (/@/.test(c.contact || '') ? c.contact : ''), contact: (offre || {}).contact || (!/@/.test(c.contact || '') ? c.contact : ''), source: (offre || {}).source || c.via, ajouteeLe: c.dateEnvoi || (offre || {}).ajouteeLe, notes: c.mesNotes || '', analyse: [c.notes, c.suivi].filter(Boolean).join('\n\n') || (offre || {}).analyse } : o0;
   const st = offerStatus(o), applied = isApplied(o), sc = scoreOf(o);
+  const cst = isCand ? candStatus(c) : null;
+  const rels = isCand ? S.relances.filter(r => r.candidature === c.id) : [];
   const emp = findEmployer(o.employeur), others = candsForEmployer(o.employeur);
   const missions = Array.isArray(o.missions) ? o.missions : String(o.missions || '').split(/\s*;\s*|\n|\.\s+(?=[A-ZÉÈÀ])|,\s+(?![^()]*\))(?=[^\d])/).map(x => x.trim().replace(/\.$/, '')).filter(Boolean).map(x => x.charAt(0).toUpperCase() + x.slice(1));
   const actions = o.actions || (o.manquant ? [{ t: o.manquant, done: false }] : []);
-  const hist = [...(o.historique || [])]; if (!hist.length) hist.push({ date: o.ajouteeLe, ev: 'Offre repérée' });
+  const hist = isCand ? [...(c.historique || [{ date: c.dateEnvoi, ev: 'Candidature envoyée', note: c.via }])] : [...(o.historique || [])]; if (!hist.length) hist.push({ date: o.ajouteeLe, ev: 'Offre repérée' });
   const docs = o.docs || {};
   const html = `<div class="er-device"><div class="er-window" data-palette="rose"><div class="er-dialog b-detail">
-  <header class="b-detail-header"><div><div class="x-path-line"><nav class="site-path"><button type="button" data-close>Opportunités</button>${ic('chevron-right')}<span>Fiche</span>${ic('chevron-right')}</nav>
+  <header class="b-detail-header"><div><div class="x-path-line"><nav class="site-path"><button type="button" data-close>${isCand ? 'Candidatures' : 'Opportunités'}</button>${ic('chevron-right')}<span>Fiche</span>${ic('chevron-right')}</nav>
     <details class="b-employer-history"><summary><span>${esc(o.employeur)}</span>${ic('chevron-down')}</summary><section><h3>Mes candidatures chez cet employeur</h3>${others.length ? `<ul>${others.map(c => `<li>${esc(c.poste)} · ${esc(fmtD(c.dateEnvoi))} · ${esc(CAND[candStatus(c)][0])}</li>`).join('')}</ul>` : '<p>Aucune candidature enregistrée pour cette entreprise.</p>'}</section></details></div>
     <h2 id="balma-detail-title">${esc(o.poste)}</h2>
-    <div class="b-detail-heading-meta">${badge(st, STAGES)}<span class="er-place-date">${o.commune ? `<span class="er-meta-pair">${ic('map-pin')}${esc(o.commune)}</span>` : ''}<span class="er-meta-pair">${ic('calendar-days')}${esc(fmtD(o.ajouteeLe || o.publiee))}</span></span></div></div>
+    <div class="b-detail-heading-meta">${isCand ? badge(cst, CAND) : badge(st, STAGES)}<span class="er-place-date">${o.commune ? `<span class="er-meta-pair">${ic('map-pin')}${esc(o.commune)}</span>` : ''}<span class="er-meta-pair">${ic('calendar-days')}${esc(fmtD(o.ajouteeLe || o.publiee))}</span></span></div></div>
     <button type="button" class="b-icon-btn" data-close aria-label="Fermer">${ic('x')}</button></header>
   <div class="b-detail-body"><section class="b-detail-main">
     <div class="er-facts"><h3>Les informations du suivi</h3><dl class="b-detail-fields">
@@ -325,9 +336,9 @@ function openOffer(id) {
     ${(o.criteres || []).length ? `<div class="er-facts" style="margin-top:16px"><h3>Mes critères</h3><ul class="x-crit">${o.criteres.map(c => `<li><span class="${esc(c.etat)}">${ic(c.etat === 'ok' ? 'list-checks' : c.etat === 'bloquant' ? 'x' : 'eye')}</span><span><strong>${esc(c.nom)}</strong>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</span></li>`).join('')}</ul></div>` : ''}
     <div class="b-detail-links"><h3>Documents et liens</h3>${o.source ? `<p class="er-source">${esc(o.source)}</p>` : ''}
       ${safeUrl(o.url) ? `<a class="x-linkcard" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer"><span class="x-lc-ic">${ic('external-link')}</span><span class="x-lc-tx"><b>Voir l’annonce</b><small>${esc((() => { try { return new URL(o.url).hostname.replace(/^www\./, ''); } catch (e) { return 'Site de l’offre'; } })())}</small></span>${ic('chevron-right')}</a>` : ''}
-      ${docLine(o, 'cv', 'file-pen-line', 'CV adapté')}
-      ${docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)')}
-      ${docLine(o, 'lettre', 'file-text', 'Lettre de motivation adaptée')}
+      ${!isCand || hasDoc(o, 'cv') ? docLine(o, 'cv', 'file-pen-line', 'CV adapté') : ''}
+      ${!isCand || hasDoc(o, 'ats') ? docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)') : ''}
+      ${!isCand || hasDoc(o, 'lettre') ? docLine(o, 'lettre', 'file-text', 'Lettre de motivation adaptée') : ''}
       ${o.mail && o.mail.corps ? `<div class="er-doc">${ic('messages-square')}<span>Message d’accompagnement<small>${esc(o.mail.objet || '')}</small></span></div><div class="x-docrow"><button class="x-btn" data-copy="mail">${ic('file-text')}Copier le message</button></div>` : ''}
       ${(o.formulaire || []).length ? `<details class="er-source-data"><summary>Réponses prêtes pour le formulaire</summary>${o.formulaire.map((f, i) => `<div style="margin:10px 0"><strong style="display:block;font-size:.9rem">${esc(f.q)}</strong><p style="margin:4px 0 6px;white-space:pre-wrap">${esc(f.r)}</p><button class="x-btn" data-copy="form-${i}">Copier</button></div>`).join('')}</details>` : ''}
       ${safeUrl(docs.dossierDrive) ? `<a class="x-linkcard" href="${esc(docs.dossierDrive)}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('folder-open')}</span><span class="x-lc-tx"><b>Dossier de la candidature</b><small>Google Drive · ${['cv', 'ats', 'lettre'].filter(k => hasDoc(o, k)).map(k => ({ cv: 'CV', ats: 'CV ATS', lettre: 'lettre' })[k]).join(', ').replace(/, ([^,]*)$/, ' et $1') || 'tes documents'}</small></span>${ic('chevron-right')}</a>` : ''}
@@ -336,20 +347,27 @@ function openOffer(id) {
     ${emp || others.length ? `<div class="x-employer"><h4>${esc(o.employeur)}</h4>${emp ? `${emp.activite ? `<p>${esc(emp.activite)}</p>` : ''}${emp.taille ? `<p>Taille : ${esc(emp.taille)}</p>` : ''}${emp.avis ? `<p>Avis : ${esc(emp.avis)}</p>` : ''}` : ''}<p>${others.length ? `${plural(others.length, 'candidature')} chez cet employeur` : 'Première candidature chez cet employeur'}</p>${emp ? `<button class="x-link" data-emp="${esc(emp.id)}">Ouvrir la fiche employeur</button>` : ''}</div>` : ''}
   </section>
   <aside class="b-detail-aside">
-    ${applied ? `<section class="b-choice-editor"><h3>Statut actuel de la fiche</h3><p>${badge(st, STAGES)}</p><p style="font-size:.85rem;color:var(--muted-foreground)">${esc(fmtD((hist[hist.length - 1] || {}).date))}</p>
-      <label for="st-sel" style="font-size:.82rem;color:var(--muted-foreground)">Changer le statut</label><select id="st-sel" class="x-btn" style="width:100%">${Object.entries(STAGES).map(([k, [l]]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${l}</option>`).join('')}</select></section>`
+    ${isCand ? `<section class="b-choice-editor x-status-zone"><h3>Statut de ma candidature</h3>
+      <p class="x-status-now">${badge(cst, CAND)}<small>Depuis le ${esc(fmtD((hist[hist.length - 1] || {}).date))}</small></p>
+      <p class="x-status-help">${ic('refresh-cw')}Je le mets à jour automatiquement quand un mail du recruteur arrive. Tu peux aussi le changer ici.</p>
+      <label for="c-st">Nouveau statut</label><select id="c-st">${Object.entries(CAND).map(([k, [l]]) => `<option value="${k}" ${k === cst ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label for="c-date">Date</label><input id="c-date" type="date" value="${iso(new Date())}">
+      <label for="c-com">Commentaire</label><input id="c-com" placeholder="Appel de la RH, entretien proposé le 12/12">
+      <button type="button" class="b-button b-button-primary" data-cst style="width:100%;margin-top:12px">Mettre à jour le statut</button></section>
+    <section class="b-choice-editor x-cand-mails"><h3>Mails</h3>${(c.gmailThreads || []).length ? c.gmailThreads.map(t => `<a class="x-linkcard" href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(t.id)}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('messages-square')}</span><span class="x-lc-tx"><b>${esc(t.sujet || 'Échange')}</b><small>${esc([t.de, fmtD(t.date)].filter(Boolean).join(' · '))}</small></span>${ic('chevron-right')}</a>`).join('') : '<p class="x-empty-small">Aucun mail relié pour l’instant.</p>'}
+      ${rels.length ? `<h4 class="x-mini-title">Relances</h4>${rels.map(r => `<p class="x-rel-line">${esc(fmtD(r.echeance || r.dateEnvoi))} · ${esc({ a_decider: 'À décider', a_venir: 'À venir', faites: 'Faite' }[relGroup(r)])}</p>`).join('')}` : ''}</section>`
+    : applied ? `<section class="b-choice-editor"><h3>Mon choix</h3><p>${badge(st, STAGES)}</p>${(() => { const cc = S.candidatures.find(x => x.offreId === o.id) || S.candidatures.find(x => linkedOffer(x) === o); return cc ? `<button type="button" class="b-button b-button-secondary" data-opencand="${esc(cc.id)}" style="width:100%;margin-top:8px">Voir ma candidature</button>` : ''; })()}</section>`
     : `<section class="b-choice-editor"><h3>Mon choix</h3><div class="er-actions"><button type="button" class="b-button b-button-primary" data-apply style="width:100%">Postuler</button>
-      <button type="button" class="er-choice" data-choice="surveillee">${ic('eye')}Surveiller</button><button type="button" class="er-choice" data-choice="ecartee">${ic('x')}Écarter</button></div>
-      <details style="margin-top:10px"><summary style="font-size:.85rem;color:var(--muted-foreground);cursor:pointer">Changer le statut à la main</summary><select id="st-sel" class="x-btn" style="width:100%;margin-top:8px">${Object.entries(STAGES).map(([k, [l]]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${l}</option>`).join('')}</select></details></section>`}
-    <section class="er-next"><h3>Prochaine étape</h3>
+      <div class="x-choice2"><button type="button" class="x-btn" data-choice="surveillee">${ic('bookmark')}Surveiller</button><button type="button" class="x-btn" data-choice="ecartee">${ic('x')}Écarter</button></div></div></section>`}
+    ${(o.lien || []).length || actions.length || (o.questions || []).length ? `<section class="er-next"><h3>Prochaine étape</h3>
       ${(o.lien || []).length ? `<section class="er-rubric"><h4>${ic('compass')}Lien avec moi</h4><ul>${o.lien.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : ''}
       ${actions.length ? `<section class="er-rubric"><h4>${ic('list-checks')}Actions à faire</h4>${actions.map((a, i) => `<label class="er-task"><input type="checkbox" data-task="${i}" ${a.done ? 'checked' : ''}><span>${esc(a.t)}</span></label>`).join('')}</section>` : ''}
       ${(o.questions || []).length ? `<section class="er-rubric"><h4>${ic('messages-square')}Les questions à poser</h4><ul>${o.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></section>` : ''}
-    </section>
+    </section>` : ''}
     <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${[...hist].reverse().map((h, i) => `<li class="eli-slot" data-open="${i === 0}"><span class="eli-marker"></span><span class="er-event"><span class="er-event-name">${esc(h.ev)}</span><small>${esc(fmtD(h.date))}${h.note ? ' · ' + esc(h.note) : ''}</small></span></li>`).join('')}</ul></section>
     <details class="er-personal" ${o.notes ? 'open' : ''}><summary>Mes notes personnelles</summary><section class="b-note-editor"><textarea id="o-note" placeholder="Une question, un détail important, ton ressenti…" rows="5" maxlength="10000">${esc(o.notes || '')}</textarea><button class="b-button b-button-secondary b-full" data-save-note>${ic('notebook-pen')}Enregistrer ma note</button></section></details>
   </aside></div>
-  <footer class="b-detail-footer"><button type="button" class="b-button b-button-small b-button-secondary" data-close>Fermer</button></footer></div></div></div>`;
+  <footer class="b-detail-footer">${isCand ? `<button type="button" class="b-button b-button-small b-button-secondary" data-cdel>Supprimer la candidature</button>` : ''}<button type="button" class="b-button b-button-small b-button-secondary" data-close>Fermer</button></footer></div></div></div>`;
   closeModal();
   const d = document.createElement('dialog'); d.className = 'b-dialog er-live-modal'; d.id = 'x-modal'; d.innerHTML = html;
   document.body.appendChild(d); d.showModal();
@@ -357,10 +375,14 @@ function openOffer(id) {
   d.addEventListener('click', async e => {
     const t = e.target.closest('button, input[type=checkbox]'); if (!t) { if (e.target === d) closeModal(); return; }
     if (t.hasAttribute('data-close')) return closeModal();
+    if (t.dataset.opencand) { closeModal(); return openCand(t.dataset.opencand); }
+    if (t.hasAttribute('data-cdel')) { t.textContent = 'Confirmer la suppression'; t.removeAttribute('data-cdel'); t.setAttribute('data-cdel2', ''); return; }
+    if (t.hasAttribute('data-cdel2')) { try { await S.db.doc('candidatures/' + c.id).delete(); toast('Candidature supprimée'); closeModal(); } catch (er) { toast('Suppression impossible'); } return; }
+    if (t.hasAttribute('data-cst')) { const v = $('#c-st', d).value, dte = $('#c-date', d).value, com = $('#c-com', d).value; const h = [...hist, { date: dte || nowIso(), ev: CAND[v][0], note: com, par: 'Eli' }]; if (await patch('candidatures/' + c.id, { statut: v, historique: h, aSynchroniser: true })) { toast('Statut mis à jour'); if (offre) { const map = { en_cours: 'etude', entretien: 'entretien', reponse_positive: 'reponse_positive', embauchee: 'embauchee', refusee: 'refus' }; map[v] && patch('offres/' + offre.id, { statut: map[v], historique: withHist(offre, STAGES[map[v]][0], com) }); } closeModal(); } return; }
     if (t.hasAttribute('data-apply')) return startApply(o);
     if (t.dataset.choice) { const ok = await patch('offres/' + o.id, { statut: t.dataset.choice, historique: withHist(o, STAGES[t.dataset.choice][0]) }); if (ok) { toast(t.dataset.choice === 'ecartee' ? 'Offre écartée' : 'Offre surveillée'); closeModal(); } return; }
-    if (t.dataset.task !== undefined) { const a = actions.map((x, i) => i === +t.dataset.task ? { ...x, done: t.checked } : x); patch('offres/' + o.id, { actions: a }); return; }
-    if (t.hasAttribute('data-save-note')) { if (await patch('offres/' + o.id, { notes: $('#o-note', d).value })) toast('Note enregistrée'); return; }
+    if (t.dataset.task !== undefined) { if (!o.id) return; const a = actions.map((x, i) => i === +t.dataset.task ? { ...x, done: t.checked } : x); patch('offres/' + o.id, { actions: a }); return; }
+    if (t.hasAttribute('data-save-note')) { if (await (isCand ? patch('candidatures/' + c.id, { mesNotes: $('#o-note', d).value }) : patch('offres/' + o.id, { notes: $('#o-note', d).value }))) toast('Note enregistrée'); return; }
     if (t.dataset.preview) return previewDoc(o, t.dataset.preview, d);
     if (t.dataset.dl) return downloadDoc(o, t.dataset.dl);
     if (t.dataset.copy) { const txt = t.dataset.copy === 'mail' ? `${o.mail.objet ? 'Objet : ' + o.mail.objet + '\n\n' : ''}${o.mail.corps}` : o.formulaire[+t.dataset.copy.split('-')[1]].r; return copyText(txt); }
@@ -369,7 +391,6 @@ function openOffer(id) {
     if (t.dataset.redo) return redoDoc(o, t.dataset.redo);
     if (t.dataset.emp) { closeModal(); return openEmployer(t.dataset.emp); }
   });
-  const sel = $('#st-sel', d); sel && sel.addEventListener('change', async () => { const v = sel.value; if (await patch('offres/' + o.id, { statut: v, historique: withHist(o, STAGES[v][0]) })) toast('Statut mis à jour'); });
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copié'); } catch (e) { modal(`<h2>Copier</h2><p>Sélectionne le texte puis copie-le.</p><textarea readonly>${esc(t)}</textarea><div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Fermer</button></div>`, m => m.querySelector('[data-x]').onclick = closeModal); } }
 const DOC_NOMS = { cv: 'CV.pdf', ats: 'CV_ATS.pdf', lettre: 'Lettre_de_motivation.pdf' };
@@ -544,33 +565,7 @@ function candCard(c, drag) {
 }
 function openCand(id) {
   const c = S.candidatures.find(x => x.id === id); if (!c) return;
-  const s = candStatus(c), offre = S.offres.find(o => o.id === c.offreId);
-  const rels = S.relances.filter(r => r.candidature === c.id);
-  const hist = c.historique || [{ date: c.dateEnvoi, ev: 'Candidature envoyée', note: c.via }];
-  modal(`<h2>${esc(c.poste)}</h2><p class="b-page-description">${esc(c.entreprise)}${c.lieu ? ' · ' + esc(c.lieu) : ''}</p>
-  <div class="x-stage">${badge(s, CAND)}${c.via ? `<span class="x-tag">${esc(c.via)}</span>` : ''}${c.contrat ? `<span class="x-tag">${esc(c.contrat)}</span>` : ''}${c.salaire ? `<span class="x-tag">${esc(c.salaire)}</span>` : ''}</div>
-  <label for="c-st">Changer le statut</label><select id="c-st">${Object.entries(CAND).map(([k, [l]]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${l}</option>`).join('')}</select>
-  <label for="c-date">Date</label><input id="c-date" type="date" value="${iso(new Date())}">
-  <label for="c-com">Commentaire</label><input id="c-com" placeholder="Appel de la RH, entretien proposé le 12/12">
-  <div class="x-sheet-foot" style="justify-content:flex-start"><button class="b-button b-button-primary" data-st>Mettre à jour</button></div>
-  <h3 style="font-family:var(--serif);font-weight:400;margin:22px 0 6px">Mails</h3><div id="c-mails">${(c.gmailThreads || []).length ? c.gmailThreads.map(t => `<div class="x-reply"><strong>${esc(t.sujet || 'Échange')}</strong><span>${esc(t.de || '')} · ${esc(fmtD(t.date))}</span>${t.extrait ? `<span>${esc(t.extrait)}</span>` : ''}<div class="x-links"><a class="x-link" href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Ouvrir dans Gmail</a></div></div>`).join('') : '<p class="x-empty-small">Aucun mail relié pour l’instant.</p>'}</div>
-
-  ${rels.length ? `<h3 style="font-family:var(--serif);font-weight:400;margin:22px 0 6px">Relances</h3>${rels.map(r => `<p style="margin:4px 0;font-size:.92rem">${esc(fmtD(r.echeance))} · ${esc({ a_decider: 'À décider', a_venir: 'À venir', faites: 'Faite' }[relGroup(r)])}</p>`).join('')}` : ''}
-  <h3 style="font-family:var(--serif);font-weight:400;margin:22px 0 6px">Historique</h3><ul class="x-log">${[...hist].reverse().map(h => `<li><time>${esc(fmtD(h.date))}</time><span>${esc(h.ev)}${h.note ? ' · ' + esc(h.note) : ''}</span></li>`).join('')}</ul>
-  ${c.suivi || c.notes ? `<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--muted-foreground)">Notes du suivi</summary><p class="x-prose" style="font-size:.9rem">${esc([c.notes, c.suivi].filter(Boolean).join('\n\n'))}</p></details>` : ''}
-  <label for="c-notes">Mes notes</label><textarea id="c-notes" rows="3">${esc(c.mesNotes || '')}</textarea>
-  <div class="x-sheet-foot">${offre ? `<button class="b-button b-button-secondary" data-offer2="${esc(offre.id)}">Voir l’offre</button>` : ''}${safeUrl(c.url) ? `<a class="b-button b-button-secondary" href="${esc(c.url)}" target="_blank" rel="noopener">Annonce</a>` : ''}<button class="b-button b-button-secondary" data-del>Supprimer</button><button class="b-button b-button-primary" data-save>Enregistrer</button></div>`, m => {
-    m.addEventListener('click', async e => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.hasAttribute('data-st')) { const v = $('#c-st', m).value, dte = $('#c-date', m).value, com = $('#c-com', m).value; const h = [...hist, { date: dte || nowIso(), ev: CAND[v][0], note: com, par: 'Eli' }]; if (await patch('candidatures/' + c.id, { statut: v, historique: h, aSynchroniser: true })) { toast('Statut mis à jour'); if (offre) { const map = { en_cours: 'etude', entretien: 'entretien', reponse_positive: 'reponse_positive', embauchee: 'embauchee', refusee: 'refus' }; map[v] && patch('offres/' + offre.id, { statut: map[v], historique: withHist(offre, STAGES[map[v]][0], com) }); } closeModal(); } }
-      if (b.hasAttribute('data-save')) { if (await patch('candidatures/' + c.id, { mesNotes: $('#c-notes', m).value })) { toast('Enregistré'); closeModal(); } }
-      if (b.hasAttribute('data-del')) { b.textContent = 'Confirmer la suppression'; b.removeAttribute('data-del'); b.setAttribute('data-del2', ''); return; }
-      if (b.hasAttribute('data-del2')) { try { await S.db.doc('candidatures/' + c.id).delete(); toast('Candidature supprimée'); closeModal(); } catch (er) { toast('Suppression impossible'); } }
-      if (b.dataset.offer2) { closeModal(); openOffer(b.dataset.offer2); }
-      if (b.dataset.thread) showThread(b.dataset.thread, $('#c-thread', m), c);
-      if (b.hasAttribute('data-link-mail')) linkMail(c, $('#c-thread', m));
-    });
-  });
+  renderSheet(null, c);
 }
 async function showThread(tid, box, c) {
   if (!S.mcp) { box.innerHTML = '<p class="x-err">Gmail n’est pas relié sur cet appareil. Utilise « Ouvrir dans Gmail ».</p>'; return; }

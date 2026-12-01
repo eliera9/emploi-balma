@@ -277,3 +277,19 @@ input,textarea,select{font-size:16px}
 .x-menu-it small{display:block;color:#8a7a76;font-size:.76rem}
 .x-menu-it:active{background:#F5EAEC}
 @media (hover:hover) and (pointer:fine){.x-menu-it:hover{background:#F5EAEC}}
+/* Zone 4 : Surveiller / Écarter (proposition A) */
+.x-choice2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.x-choice2 .x-btn{justify-content:center;padding:10px;border-color:#d8bfc4;color:#795660;font-size:.88rem}
+.x-choice2 .x-btn svg{width:16px;height:16px}
+/* Zone statut de la candidature */
+.x-status-zone label{display:block;font-size:.8rem;color:#795660;font-weight:700;margin:10px 0 4px}
+.x-status-zone select,.x-status-zone input{width:100%;box-sizing:border-box;border:1px solid #e3d3d1;border-radius:9px;background:#fff;padding:9px 10px;font:inherit;font-size:16px;color:#494342}
+.x-status-now{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 8px}
+.x-status-now small{color:#8a7a76;font-size:.8rem}
+.x-status-help{display:flex;gap:8px;align-items:flex-start;background:#F5EAEC;border-radius:10px;padding:9px 11px;font-size:.8rem;color:#5e4148;margin:0 0 4px}
+.x-status-help svg{flex:none;width:15px;height:15px;margin-top:2px;color:#A4717B}
+.x-cand-mails .x-linkcard{margin:8px 0}
+.x-mini-title{font:700 .82rem var(--sans);color:#795660;margin:14px 0 4px}
+.x-rel-line{margin:4px 0;font-size:.88rem}
+.b-detail-footer{display:flex;justify-content:space-between;gap:10px}
+.x-cand-mails{margin-top:18px}
