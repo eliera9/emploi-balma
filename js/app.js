@@ -398,6 +398,7 @@ function renderSheet(o0, c) {
   const actions = o.actions || (o.manquant ? [{ t: o.manquant, done: false }] : []);
   const hist = isCand ? [...(c.historique || [])] : [...(o.historique || [])]; if (!hist.length) hist.push(isCand ? { date: c.dateEnvoi, ev: 'Candidature envoyée', note: c.via || '' } : { date: o.ajouteeLe, ev: 'Offre repérée' });
   const docs = o.docs || {};
+  const formShown = (Array.isArray(o.formulaire) ? o.formulaire : []).map(f => ({ ...(f || {}) })); // réponses affichées (mises à jour après une modification)
   // champs : on montre ce qui est connu, on regroupe ce qui manque
   const hor = (() => { const t = [o.horaires || o.joursHoraires, o.heures && !/\d\s*h\s*(\/|par)\s*sem/i.test(o.horaires || o.joursHoraires || '') ? o.heures + ' h/sem.' : ''].filter(Boolean).join(' · '); if (!t) return ''; const parts = t.split(/\s*[,;·]\s*(?![^()]*\))/).map(x => x.trim()).filter(Boolean); return parts.length > 1 ? `<ul class="x-dots">${parts.map(x => `<li>${esc(x.charAt(0).toUpperCase() + x.slice(1))}</li>`).join('')}</ul>` : esc(t); })();
   const dates = (() => { const d = daysTo(o.cloture); const parts = []; if (o.publiee) parts.push('Publiée le ' + fmtD(o.publiee)); if (o.cloture) parts.push('Clôture le ' + fmtD(o.cloture) + (d === null ? '' : d < 0 ? ' (date passée)' : d === 0 ? ' (aujourd’hui)' : ` (dans ${d} j)`)); return parts.join('\n'); })();
@@ -433,7 +434,7 @@ function renderSheet(o0, c) {
       ${!isCand || hasDoc(o, 'ats') ? docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)') : ''}
       ${!isCand || hasDoc(o, 'lettre') ? docLine(o, 'lettre', 'file-text', 'Lettre de motivation adaptée') : ''}
       ${o.mail && o.mail.corps ? `<div class="er-doc">${ic('messages-square')}<span>Message d’accompagnement<small>${esc(o.mail.objet || '')}</small></span></div><div class="x-docrow"><button class="x-btn" data-copy="mail">${ic('file-text')}Copier le message</button></div>` : ''}
-      ${(o.formulaire || []).length ? `<details class="er-source-data" data-k="form"><summary>Réponses prêtes pour le formulaire</summary>${o.formulaire.map((f, i) => `<div style="margin:10px 0"><strong style="display:block;font-size:.9rem">${esc(f.q)}</strong><p style="margin:4px 0 6px;white-space:pre-wrap">${esc(f.r)}</p><button class="x-btn" data-copy="form-${i}">Copier</button></div>`).join('')}</details>` : ''}
+      ${o.id ? formZone(o, formShown) : ''}
       ${safeUrl(docs.dossierDrive) ? `<a class="x-linkcard" href="${esc(docs.dossierDrive)}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('folder-open')}</span><span class="x-lc-tx"><b>Dossier de la candidature</b><small>Google Drive · ${['cv', 'ats', 'lettre'].filter(k => hasDoc(o, k)).map(k => ({ cv: 'CV', ats: 'CV ATS', lettre: 'lettre' })[k]).join(', ').replace(/, ([^,]*)$/, ' et $1') || 'tes documents'}</small></span>${ic('chevron-right')}</a>` : ''}
       <div id="x-doc-preview"></div>
     </div>
@@ -455,7 +456,7 @@ function renderSheet(o0, c) {
       ${actions.length ? `<section class="er-rubric x-actions"><h4>${ic('list-checks')}Actions à faire<small>${actions.filter(a => a.done).length} sur ${actions.length} faite${actions.filter(a => a.done).length > 1 ? 's' : ''}</small></h4><div class="x-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${actions.length}" aria-valuenow="${actions.filter(a => a.done).length}"><i style="width:${Math.round(actions.filter(a => a.done).length / actions.length * 100)}%"></i></div>${actions.map((a, i) => `<label class="x-task"><input type="checkbox" data-task="${i}" ${a.done ? 'checked' : ''}><span class="x-box" aria-hidden="true">${ic('check')}</span><span class="x-task-t">${esc(a.t)}</span></label>`).join('')}</section>` : ''}
       ${(o.questions || []).length ? `<section class="er-rubric"><h4>${ic('messages-square')}Les questions à poser</h4><ul class="x-qs">${o.questions.map(q => `<li><span>?</span>${esc(q)}</li>`).join('')}</ul></section>` : ''}
     </section>` : ''}
-    <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${[...hist].reverse().map((h, i) => `<li class="eli-slot" data-open="${i === 0}"><span class="eli-marker"></span><span class="er-event"><span class="er-event-name">${esc(h.ev)}</span><small>${esc(histDate(h.date))}${h.note ? ' · ' + esc(h.note) : h.par && h.par !== 'Eli' ? ' · ' + esc(h.par) : ''}</small></span></li>`).join('')}</ul></section>
+    <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${histItems(hist)}</ul></section>
   </aside></div>
   ${fixedActions ? `<div class="x-sticky-actions">${fixedActions}</div>` : ''}
 </div></div></div>`;
@@ -464,6 +465,7 @@ function renderSheet(o0, c) {
   document.body.appendChild(d); d.tabIndex = -1; d.showModal(); d.focus();
   if (isCand && window.matchMedia('(max-width: 1000px)').matches) { const z = d.querySelector('.x-status-zone'), m = d.querySelector('.b-detail-main'); if (z && m) m.prepend(z); }
   d.addEventListener('cancel', e => { e.preventDefault(); closeModal(); });
+  d.addEventListener('input', e => { if (e.target.matches && e.target.matches('.x-frm-ta')) growTa(e.target); });
   d.addEventListener('click', async e => {
     const t = e.target.closest('button, input[type=checkbox]'); if (!t) { if (e.target === d) closeModal(); return; }
     if (t.hasAttribute('data-close')) return closeModal();
@@ -477,7 +479,11 @@ function renderSheet(o0, c) {
     if (t.dataset.task !== undefined) { const tgt = isCand && (c.actions || !o.id) ? 'candidatures/' + c.id : o.id ? 'offres/' + o.id : ''; if (!tgt) return; actions[+t.dataset.task] = { ...actions[+t.dataset.task], done: t.checked }; const rb = t.closest('.er-rubric'), nd = actions.filter(x => x.done).length, sm = rb.querySelector('h4 small'), pb = rb.querySelector('.x-prog'); if (sm) sm.textContent = `${nd} sur ${actions.length} faite${nd > 1 ? 's' : ''}`; if (pb) { pb.setAttribute('aria-valuenow', nd); pb.firstElementChild.style.width = Math.round(nd / actions.length * 100) + '%'; } patch(tgt, { actions: actions.map(x => ({ ...x })) }); return; }
     if (t.dataset.preview) return previewDoc(o, t.dataset.preview, d);
     if (t.dataset.dl) return downloadDoc(o, t.dataset.dl);
-    if (t.dataset.copy) { const txt = t.dataset.copy === 'mail' ? `${o.mail.objet ? 'Objet : ' + o.mail.objet + '\n\n' : ''}${o.mail.corps}` : o.formulaire[+t.dataset.copy.split('-')[1]].r; return copyText(txt); }
+    if (t.dataset.copy) { const txt = t.dataset.copy === 'mail' ? `${o.mail.objet ? 'Objet : ' + o.mail.objet + '\n\n' : ''}${o.mail.corps}` : String((formShown[+t.dataset.copy.split('-')[1]] || {}).r ?? ''); return copyText(txt); }
+    if (t.dataset.formedit !== undefined) return formEdit(d, formShown, +t.dataset.formedit);
+    if (t.dataset.formcancel !== undefined) return formView(d, formShown, +t.dataset.formcancel);
+    if (t.dataset.formsave !== undefined) return formSave(o, d, formShown, +t.dataset.formsave, t);
+    if (t.hasAttribute('data-formsend')) return formSend(o, d, t, !isCand);
     { const mn = t.closest('details.x-menu'); if (mn) mn.open = false; }
     if (t.hasAttribute('data-edit-letter')) return editLetter(o);
     if (t.dataset.redo) return redoDoc(o, t.dataset.redo);
@@ -495,6 +501,78 @@ function ecarterOffre(o) {
   });
 }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copié'); } catch (e) { modal(`<h2>Copier</h2><p>Sélectionne le texte puis copie-le.</p><textarea readonly>${esc(t)}</textarea><div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Fermer</button></div>`, m => m.querySelector('[data-x]').onclick = closeModal); } }
+const histItems = hist => [...hist].reverse().map((h, i) => `<li class="eli-slot" data-open="${i === 0}"><span class="eli-marker"></span><span class="er-event"><span class="er-event-name">${esc(h.ev)}</span><small>${esc(histDate(h.date))}${h.note ? ' · ' + esc(h.note) : h.par && h.par !== 'Eli' ? ' · ' + esc(h.par) : ''}</small></span></li>`).join('');
+
+/* --- Formulaire de candidature : réponses prêtes, questions envoyées à Claude --- */
+const FORM_PASSAGE = 'Réponses au prochain passage (9 h 30, 13 h 30 ou 18 h 30)';
+const freshOffer = o => S.offres.find(x => x.id === o.id) || o;
+const formPending = o => (Array.isArray(o.demandes) ? o.demandes : []).filter(x => x && x.kind === 'formulaire' && x.traitee !== true);
+const growTa = ta => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; };
+function formItem(f, i, edit) {
+  const r = String(f.r ?? '');
+  const q = `<strong class="x-frm-q" id="x-frm-q${i}">${esc(f.q)}</strong>`;
+  if (edit) return `<div class="x-frm-it" data-fi="${i}">${q}<textarea class="x-frm-ta" id="x-frm-e${i}" aria-labelledby="x-frm-q${i}">${esc(r)}</textarea>
+    <div class="x-docrow"><button type="button" class="x-btn primary" data-formsave="${i}">Enregistrer</button><button type="button" class="x-btn" data-formcancel="${i}">Annuler</button></div></div>`;
+  return `<div class="x-frm-it" data-fi="${i}">${q}${r.trim() ? `<p class="x-frm-r">${esc(r)}</p>` : '<p class="x-frm-r x-frm-vide">Réponse à compléter</p>'}
+    <div class="x-docrow">${r.trim() ? `<button type="button" class="x-btn" data-copy="form-${i}">Copier</button>` : ''}<button type="button" class="x-btn" data-formedit="${i}">Modifier</button></div></div>`;
+}
+function formPendHtml(o) {
+  const p = formPending(o); if (!p.length) return '';
+  return `<h4 class="x-mini-title">Questions envoyées, en attente</h4>
+    <ul class="x-frm-pl">${p.map(x => `<li><span>${esc(String(x.req || '').replace(/^Formulaire\s*:\s*/i, ''))}</span><small>Envoyées le ${esc(fmtD(x.date))}${fmtH(x.date) ? ' à ' + fmtH(x.date) : ''}</small></li>`).join('')}</ul>
+    <p class="x-status-help">${ic('refresh-cw')}${FORM_PASSAGE}</p>`;
+}
+function formZone(o, shown) {
+  return `<div class="x-frm">
+      <details class="er-source-data x-frm-box" data-k="form"${shown.length ? ' open' : ''}><summary>Réponses prêtes pour le formulaire</summary>
+        <div class="x-frm-list">${shown.length ? shown.map((f, i) => formItem(f, i)).join('') : '<p class="x-frm-none">Pas encore de réponse pour cette offre. Colle les questions du site juste en dessous.</p>'}</div></details>
+      <label class="x-frm-lab" for="x-frm-ask">Colle ici les questions du site</label>
+      <textarea class="x-frm-ta" id="x-frm-ask" placeholder="Exemple : Pourquoi souhaitez-vous rejoindre notre structure ?"></textarea>
+      <div class="x-docrow"><button type="button" class="x-btn primary" data-formsend>Envoyer à Claude</button></div>
+      <div class="x-frm-msg" role="status"></div>
+      <div class="x-frm-pend" aria-live="polite">${formPendHtml(o)}</div>
+    </div>`;
+}
+function formView(d, shown, i) {
+  const it = d.querySelector(`.x-frm-it[data-fi="${i}"]`); if (!it || !shown[i]) return;
+  it.outerHTML = formItem(shown[i], i);
+  const b = d.querySelector(`[data-formedit="${i}"]`); if (b) b.focus();
+}
+function formEdit(d, shown, i) {
+  const it = d.querySelector(`.x-frm-it[data-fi="${i}"]`); if (!it || !shown[i]) return;
+  it.outerHTML = formItem(shown[i], i, true);
+  const ta = d.querySelector('#x-frm-e' + i); growTa(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+async function formSave(o, d, shown, i, btn) {
+  const ta = d.querySelector('#x-frm-e' + i); if (!ta || !shown[i]) return;
+  const v = ta.value.trim();
+  if (v === String(shown[i].r ?? '').trim()) return formView(d, shown, i);
+  // on repart de la fiche à jour : une réponse ajoutée ou modifiée entre-temps n'est pas perdue
+  const list = (Array.isArray(freshOffer(o).formulaire) ? freshOffer(o).formulaire : []).map(f => ({ ...(f || {}) }));
+  let k = list[i] && list[i].q === shown[i].q ? i : list.findIndex(f => f.q === shown[i].q);
+  if (k < 0) { list.push({ q: shown[i].q, r: v }); } else list[k] = { ...list[k], r: v };
+  btn.disabled = true;
+  const ok = await patch('offres/' + o.id, { formulaire: list, formulaireModifie: true });
+  btn.disabled = false;
+  if (!ok) return;
+  shown[i] = { ...shown[i], r: v };
+  formView(d, shown, i); toast('Réponse enregistrée');
+}
+async function formSend(o, d, btn, showHist) {
+  const ta = $('#x-frm-ask', d), msg = $('.x-frm-msg', d), txt = ta.value.trim();
+  if (!txt) { msg.innerHTML = '<p class="x-err">Colle d’abord les questions du site.</p>'; ta.focus(); return; }
+  msg.innerHTML = ''; btn.disabled = true;
+  const cur = freshOffer(o);
+  const demandes = [...(Array.isArray(cur.demandes) ? cur.demandes : []), { kind: 'formulaire', req: 'Formulaire : ' + txt, date: nowIso() }];
+  const historique = withHist(cur, 'Questions de formulaire envoyées');
+  const ok = await patch('offres/' + o.id, { demandes, historique });
+  btn.disabled = false;
+  if (!ok) return;
+  ta.value = ''; ta.style.height = '';
+  $('.x-frm-pend', d).innerHTML = formPendHtml({ demandes });
+  if (showHist) { const log = $('.er-log', d); if (log) log.innerHTML = histItems(historique); }
+  toast('Questions envoyées à Claude');
+}
 const DOC_NOMS = { cv: 'CV_Elisa_Sounard.pdf', ats: 'CV_Elisa_Sounard_ATS.pdf', lettre: 'Lettre_de_motivation_Elisa_Sounard.pdf' };
 const driveId = (o, kind) => { const d = o.docs || {}; const id = (d[kind + 'Id'] || driveIdOf(d[kind + 'Drive']) || '').trim(); return /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : ''; };
 const hasDoc = (o, kind) => { const d = o.docs || {}; return !!(safeUrl(d[kind + 'Url']) || driveId(o, kind)); };
