@@ -63,7 +63,7 @@ const S = {
   db: null, ready: false, offline: false,
   offres: [], vues: [], candidatures: [], relances: [], entretiens: [], employeurs: [], reponses: [], journal: [], bilans: [],
   cfg: { etat: {}, profil: {}, documents: {}, reglages: {}, metiers: {} },
-  ui: { offerTab: 'offres', offerFilter: 'nouvelles', offerSort: 'score', q: '', candFilter: 'toutes', candView: 'cartes', relTab: 'a_decider', reglage: null, menu: false },
+  ui: { offerTab: 'offres', offerFilter: 'nouvelles', offerSort: 'score', q: '', candFilter: 'actives', candView: 'cartes', relTab: 'a_decider', reglage: null, menu: false },
 };
 const page = () => { const h = location.hash.slice(1); return PAGES[h] ? h : 'accueil'; };
 const go = h => { if (location.hash.slice(1) !== h) location.hash = h; else render(); window.scrollTo(0, 0); };
@@ -203,6 +203,8 @@ function vAccueil() {
   if (reps.length) todo.push({ act: 'allReplies', t: plural(reps.length, 'réponse non lue', 'réponses non lues'), s: reps.slice(0, 3).map(r => r.employeur || r.de).join(', ') + (reps.length > 3 ? '…' : '') });
   pistes.filter(o => { const t = daysTo(o.cloture); return t !== null && t >= 0 && t <= 5; }).forEach(o => { const t = daysTo(o.cloture); todo.push({ offer: o.id, t: t === 0 ? 'Ferme aujourd’hui' : `Ferme dans ${plural(t, 'jour')}`, s: `${o.poste} · ${o.employeur}` }); });
   S.entretiens.filter(e => { const t = daysTo(e.date); return t !== null && t < 0 && ['Proposé', 'Confirmé', undefined, ''].includes(e.statut); }).forEach(e => todo.push({ go: 'entretiens', t: 'Comment s’est passé ton entretien ?', s: `${e.employeur} · ${fmtD(e.date)}` }));
+  const n30 = S.candidatures.filter(isSans30).length;
+  if (n30) todo.push({ act: 'voir30', t: plural(n30, 'candidature sans réponse depuis 30 jours', 'candidatures sans réponse depuis 30 jours'), s: 'Les classer en « Sans réponse » ?' });
   const nNew = pistes.filter(o => !o.vue).length;
   if (nNew) todo.push({ go: 'opportunites', t: plural(nNew, 'nouvelle offre à regarder', 'nouvelles offres à regarder'), s: '' });
   // voyant de passage manqué
@@ -329,7 +331,7 @@ function offerCard(o, compact) {
   if (dc !== null && dc >= 0 && dc <= 5) tags.push(['move', dc === 0 ? 'Ferme aujourd’hui' : `Ferme dans ${dc} j`]);
   if (!compact && o.trouvePar) tags.push([o.trouvePar === 'Claude' ? 'src-claude' : '', `${o.trouvePar}${o.site ? ' · ' + o.site : ''}`]);
   const canApply = !applied && !['ecartee', 'archivee', 'refus'].includes(st) && o.etat !== 'cloturee';
-  return `<article class="x-card x-ocard" data-offer="${esc(o.id)}" tabindex="0" aria-label="${esc(o.poste)} chez ${esc(o.employeur)}"><span class="x-card-top"><span><strong>${esc(o.poste)}</strong><span class="x-sub" style="display:block">${esc(o.employeur)}${o.commune ? ' · ' + esc(o.commune) : ''}</span></span>${sc !== null ? `<span class="x-score">${sc}<small>/100</small></span>` : ''}</span>
+  return `<article class="x-card x-ocard" data-offer="${esc(o.id)}" ${compact ? 'draggable="true"' : ''} tabindex="0" aria-label="${esc(o.poste)} chez ${esc(o.employeur)}"><span class="x-card-top"><span><strong>${esc(o.poste)}</strong><span class="x-sub" style="display:block">${esc(o.employeur)}${o.commune ? ' · ' + esc(o.commune) : ''}</span></span>${sc !== null ? `<span class="x-score">${sc}<small>/100</small></span>` : ''}</span>
   ${compact ? '' : facts(o)}<span class="x-tags">${tags.map(([c, t]) => `<span class="x-tag ${c}">${esc(t)}</span>`).join('')}</span>
   <span class="x-card-foot">${badge(st, STAGES)}<span class="x-wait">${o.ajouteeLe ? 'Repérée le ' + esc(fmtD(o.ajouteeLe)) : ''}</span></span>
   ${st === 'ecartee' && o.motifEcart ? `<span class="x-wait">Écartée : ${esc(o.motifEcart)}</span>` : ''}
@@ -588,29 +590,44 @@ async function recordApplication(o, via, mailInfo, dateStr) {
 }
 
 /* ============ CANDIDATURES ============ */
-const CAND_FILTERS = [['toutes','Toutes'],['en_attente','En attente'],['en_cours','En étude'],['entretien','Entretien'],['refusee','Refus'],['sans30','Sans réponse +30 j'],['closes','Clôturées']];
+const CAND_FILTERS = [['actives','En cours'],['en_attente','En attente'],['en_cours','En étude'],['entretien','Entretien'],['sans30','Sans réponse +30 j'],['refusee','Refus'],['closes','Clôturées'],['toutes','Toutes']];
+const isSans30 = c => ['en_attente','envoyee'].includes(candStatus(c)) && (daysFrom(c.dateEnvoi) ?? 0) > 30;
+const REAL_REPLY = ['refus','demande','entretien','test','contact'];
+const hasRealReply = c => ['entretien','reponse_positive','embauchee','refusee'].includes(candStatus(c)) || S.reponses.some(r => r.candidature === c.id && REAL_REPLY.includes(r.type) && !r.spam);
 function candMatch(c, f) {
   const s = candStatus(c);
   if (S.ui.q && !norm(`${c.poste} ${c.entreprise} ${c.lieu}`).includes(norm(S.ui.q))) return false;
-  if (f === 'toutes') return !['abandonnee'].includes(s);
-  if (f === 'sans30') return ['en_attente','envoyee','sans_reponse'].includes(s) && (daysFrom(c.dateEnvoi) ?? 0) > 30;
-  if (f === 'closes') return isClosedCand(c);
+  if (f === 'toutes') return true;
+  if (f === 'actives') return !isClosedCand(c) && s !== 'sans_reponse';
+  if (f === 'en_attente') return ['en_attente','envoyee'].includes(s);
+  if (f === 'sans30') return isSans30(c);
+  if (f === 'closes') return isClosedCand(c) || s === 'sans_reponse';
   return s === f;
+}
+async function classer30() {
+  const list = S.candidatures.filter(isSans30); if (!list.length) return;
+  const rels = S.relances.filter(r => list.some(c => c.id === r.candidature) && relGroup(r) !== 'faites');
+  const prev = list.map(c => ({ id: c.id, statut: c.statut || 'en_attente', historique: c.historique || [] })), prevR = rels.map(r => ({ id: r.id, statut: r.statut || 'a_venir' }));
+  for (const c of list) await patch('candidatures/' + c.id, { statut: 'sans_reponse', historique: [...(c.historique || []), { date: nowIso(), ev: 'Sans réponse après 30 jours', par: 'Eli' }], aSynchroniser: true });
+  for (const r of rels) await patch('relances/' + r.id, { statut: 'inutile' });
+  toast(`${plural(list.length, 'candidature classée', 'candidatures classées')} en « Sans réponse »`, { label: 'Annuler', fn: async () => { for (const c of prev) await patch('candidatures/' + c.id, { statut: c.statut, historique: c.historique }); for (const r of prevR) await patch('relances/' + r.id, { statut: r.statut }); toast('C’est annulé'); } });
 }
 function vCandidatures() {
   const all = S.candidatures, f = S.ui.candFilter;
-  const sent = all.length, answered = all.filter(c => !['en_attente','envoyee','sans_reponse'].includes(candStatus(c)) || (c.gmailThreads || []).length > 1).length;
+  const sentList = all.filter(c => candStatus(c) !== 'abandonnee'), sent = sentList.length, answered = sentList.filter(hasRealReply).length;
   const rate = sent ? Math.round(answered / sent * 100) : 0;
+  const n30 = all.filter(isSans30).length;
   const list = all.filter(c => candMatch(c, f)).sort((a, b) => String(b.dateEnvoi || '').localeCompare(String(a.dateEnvoi || '')));
   const board = S.ui.candView === 'colonnes';
   return `${heading('Chaque démarche a sa place', 'Candidatures', 'Retrouve ton historique, les éléments vérifiés et tes notes pour chaque candidature.')}
-  <div class="x-kpis x-kpis-line"><div class="x-kpi"><b>${sent}</b><span>candidatures</span></div><div class="x-kpi"><b>${all.filter(c => ['en_attente','envoyee'].includes(candStatus(c))).length}</b><span>en attente</span></div><div class="x-kpi"><b>${all.filter(c => candStatus(c) === 'entretien').length}</b><span>entretiens</span></div><div class="x-kpi"><b>${rate} %</b><span>taux de réponse</span></div></div>
+  <div class="x-kpis x-kpis-line"><div class="x-kpi"><b>${sent}</b><span>candidatures</span></div><div class="x-kpi"><b>${all.filter(c => ['en_attente','envoyee'].includes(candStatus(c))).length}</b><span>en attente</span></div><div class="x-kpi"><b>${all.filter(c => candStatus(c) === 'entretien').length}</b><span>entretiens</span></div><div class="x-kpi" title="${answered} réponses d’un recruteur (refus compris) sur ${sent} candidatures. Les accusés de réception automatiques ne comptent pas."><b>${rate} %</b><span>taux de réponse</span></div></div>
   <div class="b-toolbar"><label class="b-search">${ic('search')}<input id="q-cand" placeholder="Rechercher un poste, un employeur…" value="${esc(S.ui.q)}"></label>
     <button class="b-button b-button-secondary" data-act="addCand">${ic('pencil-line')}Ajouter</button>
     <div class="b-layout-switch"><button class="${board ? '' : 'selected'}" data-cview="cartes" aria-label="Vue en cartes">${ic('list')}</button><button class="${board ? 'selected' : ''}" data-cview="colonnes" aria-label="Vue en colonnes">${ic('layout-grid')}</button></div></div>
   ${board ? `<div class="x-board">${CAND_COLS.map(([k, l]) => { const items = all.filter(c => candStatus(c) === k || (k === 'en_attente' && candStatus(c) === 'envoyee')); return `<div class="x-col" data-col="${k}"><h3>${l}<span>${items.length}</span></h3>${items.sort((a, b) => String(b.dateEnvoi || '').localeCompare(String(a.dateEnvoi || ''))).map(c => candCard(c, true)).join('')}</div>`; }).join('')}</div>`
   : `<div class="x-chips">${CAND_FILTERS.map(([k, l]) => `<button class="x-chip ${f === k ? 'on' : ''}" data-cfilter="${k}">${l}<b>${all.filter(c => candMatch(c, k)).length}</b></button>`).join('')}</div>
-     <div class="b-results-line"><span>${plural(list.length, 'candidature')}</span></div><div class="x-cards">${list.map(c => candCard(c)).join('')}</div>`}`;
+     ${f === 'sans30' && n30 ? `<div class="x-prop-banner"><span><strong>${plural(n30, 'candidature', 'candidatures')} sans réponse depuis plus de 30 jours</strong><span class="x-sub" style="display:block">Tu peux les classer en « Sans réponse » : elles restent dans « Clôturées » et « Toutes », et je ne prépare plus de relance pour elles.</span></span><button class="b-button b-button-primary" data-act="classer30">Les classer</button></div>` : ''}
+     <div class="b-results-line"><span>${plural(list.length, 'candidature')}</span></div><div class="x-cards">${list.map(c => candCard(c)).join('') || '<p class="x-empty-small">Rien dans ce filtre.</p>'}</div>`}`;
 }
 function relTag(r) {
   const dt = daysTo(r.echeance);
@@ -655,6 +672,15 @@ function relCard(r) {
   ${r.motif && grp !== 'faites' ? `<span class="x-wait">${esc(r.motif)}</span>` : ''}
   ${grp !== 'faites' ? `<div class="x-actions"><button class="x-btn primary" data-rsend="${esc(r.id)}">${ic('messages-square')}Voir et relancer</button><button class="x-btn" data-rlater="${esc(r.id)}">Reporter</button><button class="x-btn" data-rno="${esc(r.id)}">Ne pas relancer</button>${c.id ? `<button class="x-btn" data-cand="${esc(c.id)}">Candidature</button>` : ''}</div>` : ''}</div>`;
 }
+const lowFirst = t => /^[A-ZÀ-Ý][a-zà-ÿ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+const dePoste = t => (/^[aeiouyàâéèêëîïôöûüh]/i.test(t) ? 'd’' : 'de ') + t;
+function relanceBody(ton, r, c, o) {
+  const poste = lowFirst(String(r.poste || c.poste || 'ce poste').replace(/\s*\(?\b[HF]\s?\/\s?[HF]\)?/g, '').replace(/\s*,\s*$/, '').trim()), date = c.dateEnvoi && toDate(c.dateEnvoi) ? toDate(c.dateEnvoi).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '', ref = o.reference || c.reference ? ` (réf. ${o.reference || c.reference})` : '';
+  const quand = date ? `, envoyée le ${date}` : '';
+  if (ton === 'Court') return `Bonjour,\n\nJe reviens vers vous au sujet de ma candidature au poste ${dePoste(poste)}${ref}${quand}. Le poste m’intéresse toujours : pouvez-vous me dire où en est le recrutement ?\n\nMerci d’avance,\n${SIGN()}`;
+  if (ton === 'Formel') return `Madame, Monsieur,\n\n${date ? `Le ${date}, je vous ai transmis` : 'Je vous ai transmis'} ma candidature au poste ${dePoste(poste)}${ref}. Je souhaiterais savoir si elle a pu être étudiée. Je reste à votre disposition pour un entretien et pour tout document complémentaire.\n\nJe vous prie d’agréer, Madame, Monsieur, mes salutations distinguées.\n\n${SIGN()}`;
+  return `Bonjour,\n\nJe vous ai envoyé ma candidature au poste ${dePoste(poste)}${ref}${quand}, et je me permets de prendre des nouvelles. Ce poste me motive toujours autant, et je serais contente d’en parler avec vous, au téléphone ou lors d’un rendez-vous, quand cela vous arrange.\n\nBelle journée,\n${SIGN()}`;
+}
 function openRelance(id) {
   const r = S.relances.find(x => x.id === id); if (!r) return;
   const c = S.candidatures.find(x => x.id === r.candidature) || {};
@@ -679,11 +705,16 @@ function openRelance(id) {
     m.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.ton) {
+        const ton = b.dataset.ton, ta = $('#r-body', m), before = ta.value, txt = relanceBody(ton, r, c, o);
         m.querySelectorAll('[data-ton]').forEach(x => x.classList.toggle('on', x === b));
-        patch('relances/' + r.id, { ton: b.dataset.ton });
-        $('#r-msg', m).innerHTML = '<p class="x-ok">C’est noté : je réécris ce message sur ce ton au prochain suivi.</p>';
+        ta.value = txt;
+        const { draftId, draftUrl, ...rest } = r.mail || {};
+        patch('relances/' + r.id, { ton, mail: { ...rest, corps: txt, ton, ...(draftId ? { ancienBrouillon: draftId } : {}) } });
+        $('#r-msg', m).innerHTML = `<p class="x-ok">Message réécrit sur un ton ${ton.toLowerCase()}. Tu peux encore le modifier. <button type="button" class="x-link" data-undoton>Revenir au texte d’avant</button></p>`;
+        m._beforeTon = before;
         return;
       }
+      if (b.hasAttribute('data-undoton')) { $('#r-body', m).value = m._beforeTon || body0; $('#r-msg', m).innerHTML = ''; return; }
       if (b.hasAttribute('data-x')) return closeModal();
       if (b.hasAttribute('data-copymsg')) return copyText($('#r-body', m).value);
       if (b.hasAttribute('data-copytel')) return copyText(r.texteTelephone || '');
@@ -695,7 +726,8 @@ function openRelance(id) {
         const href = safeUrl(m0.draftUrl) && !changed ? m0.draftUrl : gmailCompose(to2, obj, body);
         window.open(href, '_blank', 'noopener');
         msg.innerHTML = `<p class="x-ok">${safeUrl(m0.draftUrl) && changed ? 'Tu as modifié le message : il s’ouvre dans un nouveau mail Gmail avec ton texte (le brouillon préparé garde l’ancienne version, tu peux le supprimer). ' : ''}Envoie-le depuis Gmail, puis appuie sur « Déjà relancée ».</p>`;
-        patch('relances/' + r.id, { mail: { ...m0, to: to2, objet: obj, corps: body } });
+        const { draftId: dI, draftUrl: dU, ...m1 } = m0;
+        patch('relances/' + r.id, { mail: changed ? { ...m1, to: to2, objet: obj, corps: body, ...(dI ? { ancienBrouillon: dI } : {}) } : { ...m0, to: to2, objet: obj, corps: body } });
       }
     });
   });
@@ -715,12 +747,35 @@ function vEntretiens() {
   ${list.length ? list.map(entCard).join('') : `<div class="b-empty"><span class="b-empty-icon">${ic('messages-square')}</span><h3>Aucun entretien pour le moment</h3><p>Dès qu’un recruteur te propose un rendez-vous, je prépare tout ici.</p></div>`}
   <div class="x-more"><button class="b-button b-button-secondary" data-act="addEnt">${ic('pencil-line')}Ajouter un entretien</button></div>`;
 }
+function entOffer(e) {
+  const c = S.candidatures.find(x => x.id === e.candidature) || S.candidatures.find(x => norm(x.entreprise).includes(norm(e.employeur).slice(0, 12)) && (!e.poste || norm(x.poste) === norm(e.poste)));
+  return (c && linkedOffer(c)) || S.offres.find(o => norm(o.employeur) === norm(e.employeur) && (!e.poste || norm(o.poste) === norm(e.poste))) || S.offres.find(o => norm(o.employeur) === norm(e.employeur)) || {};
+}
+function entQuestions(e) {
+  const o = entOffer(e), poste = String(e.poste || o.poste || 'ce poste').replace(/\s*\(?\b[HF]\s?\/\s?[HF]\)?/g, '').replace(/\s*[—–-]\s*\d{4}-\d+.*$/, '').replace(/\s*\(r[ée]f[^)]*\)/i, '').trim(), emp = e.employeur || 'cette structure';
+  const ms = (Array.isArray(o.missions) ? o.missions : String(o.missions || '').split(/\n|;|•/)).map(x => String(x).trim().replace(/[.;]+$/, '')).filter(x => x.length > 8).slice(0, 3);
+  const low = lowFirst;
+  return ['Pouvez-vous vous présenter en quelques mots ?', 'Que savez-vous de notre structure, et pourquoi avoir postulé chez nous ?', `Qu’est-ce qui vous attire dans le poste ${dePoste(low(poste))} ?`,
+    ...ms.map(x => `Le poste demande de « ${low(x)} ». Avez-vous déjà fait quelque chose de proche ? Comment vous y prendriez-vous ?`),
+    'Racontez une situation où un client ou un usager était mécontent. Qu’avez-vous fait ?', 'Pourquoi quitter votre poste actuel ?', 'Quelles sont vos disponibilités ?'];
+}
+function nextSuivi() {
+  const n = new Date();
+  for (let i = 0; i < 12; i++) { const d = new Date(n); d.setDate(n.getDate() + i); if (!isWorkday(d)) continue; for (const x of [9, 13, 18]) { const t = new Date(d); t.setHours(x, 30, 0, 0); if (t > n) return `${i === 0 ? 'aujourd’hui' : i === 1 ? 'demain' : fmtD(t)} à ${x} h 30`; } }
+  return 'au prochain suivi';
+}
+function selfCheck(ans) {
+  const words = ans.split(/\s+/).filter(Boolean).length, mins = Math.max(1, Math.round(words / 130));
+  const ex = /(par exemple|un jour|une fois|quand |lorsque|chez (dpi|o.?tacos|mcdo|mcdonald)|à castres|à mazamet)/i.test(ans);
+  const res = /\d|résultat|du coup|au final|finalement|ce qui a permis|j.ai obtenu|ça a|a gardé|a pu|résolu|réglé|corrigé|remercié|satisfait|content/i.test(ans);
+  const moi = /\b(j.ai|je |j.étais|j.organis|j.ai pris)/i.test(ans);
+  const it = [[ex, 'un exemple tiré de ton parcours'], [moi, 'ce que tu as fait, toi'], [res, 'le résultat (un chiffre, une suite)'], [words >= 40 && words <= 260, words < 40 ? 'réponse courte : développe un peu (30 secondes à l’oral au moins)' : words > 260 ? `environ ${mins} min à l’oral : resserre un peu` : `environ ${mins} min à l’oral`]];
+  return `<ul class="x-selfcheck">${it.map(([ok, t]) => `<li class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '○'} ${esc(t)}</li>`).join('')}</ul>`;
+}
 const DEFAULT_CHECK = ['Confirmer ma présence au recruteur', 'Relire l’offre et mes deux exemples', 'Préparer pièce d’identité, CV imprimé et carnet', 'Vérifier le trajet et l’heure de départ', 'Choisir ma tenue la veille'];
 function entCard(e) {
   const t = daysTo(e.date), checks = e.checklist || DEFAULT_CHECK.map(x => ({ t: x, done: false }));
-  const qs = e.questions || [
-    'Pouvez-vous vous présenter en quelques mots ?', 'Pourquoi ce poste vous intéresse-t-il ?', 'Racontez une situation où un usager ou un client était mécontent.',
-    'Comment organisez-vous votre journée quand tout arrive en même temps ?', 'Pourquoi quitter votre poste actuel ?', 'Quelles sont vos disponibilités ?'];
+  const qs = (e.questions && e.questions.length) ? e.questions : entQuestions(e);
   const past = t !== null && t < 0, open = ['Proposé', 'Confirmé', undefined, ''].includes(e.statut);
   const tel = phoneOf(e.contact);
   return `<section class="b-panel x-panel x-ent" data-ent="${esc(e.id)}"><div class="b-section-heading"><div><p class="b-mini-label">${esc(e.modalite || 'Entretien')}</p><h2>${esc(e.employeur)}</h2><p class="b-page-description" style="margin:2px 0 0">${esc(e.poste || '')}</p></div>
@@ -741,8 +796,8 @@ function entCard(e) {
   ${checks.map((c, i) => `<label class="x-check"><input type="checkbox" data-echeck="${i}" ${c.done ? 'checked' : ''}><span>${esc(c.t)}</span></label>`).join('')}
   ${e.prepa ? `<details class="ip-chapter" data-k="prepa-${esc(e.id)}" style="margin-top:14px"><summary>Ma préparation${ic('chevron-down')}</summary><div class="ip-content x-prose">${esc(e.prepa)}</div></details>` : ''}
   <details class="ip-chapter" data-k="rev-${esc(e.id)}" style="margin-top:8px"><summary>Mode révision${ic('chevron-down')}</summary><div class="ip-content">
-    <p>Une question à la fois. Réponds comme à l’oral (tu peux dicter avec le micro du clavier), puis garde ta réponse : je te fais un retour au prochain suivi.</p>
-    <div class="x-qa" data-rev data-i="0"><small>1 sur ${qs.length}</small><h4>${esc(qs[0])}</h4><textarea id="rev-${esc(e.id)}" rows="4" placeholder="Ma réponse…"></textarea><div class="x-actions"><button class="x-btn primary" data-rfb>Garder ma réponse</button><button class="x-btn" data-rnext>Question suivante</button></div><div class="x-fb"></div></div>
+    <p>Une question à la fois. Réponds comme à l’oral (tu peux dicter avec le micro du clavier), puis garde ta réponse : tu as tout de suite un premier repère, et mon retour détaillé arrive au suivi de ${nextSuivi()}.</p>
+    ${(() => { const fb = S.ui.revFb && S.ui.revFb.id === e.id ? S.ui.revFb : null, ri = fb && fb.i < qs.length ? fb.i : 0; return `<div class="x-qa" data-rev data-i="${ri}"><small>${ri + 1} sur ${qs.length}</small><h4>${esc(qs[ri])}</h4><textarea id="rev-${esc(e.id)}" rows="4" placeholder="Ma réponse…">${fb ? esc(fb.ans) : ''}</textarea><div class="x-actions"><button class="x-btn primary" data-rfb>Garder ma réponse</button><button class="x-btn" data-rnext>Question suivante</button></div><div class="x-fb">${fb ? fb.html : ''}</div></div>`; })()}
     ${(e.revisions || []).filter(x => x.retour).map(x => `<div class="x-feedback"><strong>${esc(x.q)}</strong><p>${esc(x.retour)}</p></div>`).join('')}
   </div></details>
   <label for="deb-${esc(e.id)}" class="x-ent-label">Mon ressenti après l’entretien</label><textarea id="deb-${esc(e.id)}" class="x-letter x-ent-ta">${esc(e.ressenti || '')}</textarea>
@@ -829,6 +884,20 @@ function vMetiers() {
     <div class="x-jobs"><div class="x-job" style="background:#fbf6f3"><span></span><span>Priorité de la famille</span><select class="x-btn" data-fprio="${fi}">${[1, 2, 3].map(p => `<option ${Number(f.priorite || 2) === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
     ${(f.metiers || []).map((m, mi) => { const [no, nc] = stats(m.label); return `<div class="x-job"><label class="x-switch"><input type="checkbox" data-job="${fi}.${mi}" ${m.actif !== false ? 'checked' : ''} aria-label="Rechercher ${esc(m.label)}"><i></i></label><span>${esc(m.label)}${m.ajoute ? ' <span class="x-tag new">ajouté</span>' : ''}<small style="display:block">${no ? plural(no, 'offre') : 'Aucune offre'}${nc ? ' · ' + plural(nc, 'candidature') : ''}</small></span><button class="x-link" data-jobfiche="${fi}.${mi}">Fiche</button></div>`; }).join('')}</div></details>`; }).join('')}`;
 }
+function chooseFamily(c, s) {
+  modal(`<h2>Où ranger « ${esc(s.label)} » ?</h2><p class="b-page-description">Je n’ai pas trouvé de famille qui porte exactement le nom « ${esc(s.famille || '')} ». Choisis celle qui convient.</p>
+  <div class="x-chips">${c.familles.map((f, i) => `<button type="button" class="x-chip" data-fam="${i}">${esc(f.nom)}</button>`).join('')}${s.famille ? `<button type="button" class="x-chip" data-fam="new">+ Nouvelle famille « ${esc(s.famille)} »</button>` : ''}</div>
+  <div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Annuler</button></div>`, m => {
+    m.addEventListener('click', async ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-x')) return closeModal();
+      if (b.dataset.fam === undefined) return;
+      let f; if (b.dataset.fam === 'new') { f = { nom: s.famille, metiers: [] }; c.familles.push(f); } else f = c.familles[+b.dataset.fam];
+      s.decision = 'oui'; f.metiers.push({ label: s.label, actif: true, ajoute: true });
+      closeModal(); await saveMetiers(c);
+    });
+  });
+}
 async function saveMetiers(m) { if (await save('config/metiers', m)) toast('Métiers enregistrés'); }
 function openJobFiche(fi, mi) {
   const M = S.cfg.metiers, m = M.familles[fi].metiers[mi], f = m.fiche || {};
@@ -911,7 +980,7 @@ function vAide() {
   const qa = [['Où retrouver les offres repérées pour moi ?', 'Dans Opportunités. Claude cherche à 9 h, 13 h et 18 h en semaine : il lit tes alertes e-mail des sites d’emploi, le classeur de ChatGPT, les sites d’emploi et les employeurs que tu surveilles. Il garde les offres qui respectent tes critères ; les autres vont dans « Vues et écartées », avec la raison, et tu peux les repêcher.'],
     ['Comment changer mes critères ?', 'Réglage, puis Critères de recherche : trajet, salaire, contrats, mots-clés, exclusions. Claude les applique dès la recherche suivante.'],
     ['Que fait le bouton Postuler ?', 'Si l’offre donne une adresse mail : le mail est prêt dans tes brouillons Gmail avec ton CV et ta lettre. Tu vois l’aperçu, tu ouvres le brouillon et tu appuies sur Envoyer dans Gmail. Sinon, l’annonce s’ouvre pour que tu postules sur le site. Dans les deux cas, tu reviens confirmer avec la date d’envoi.'],
-    ['Comment changer le statut d’une candidature ?', 'Ouvre la candidature, choisis le nouveau statut, ajoute une date et un commentaire. L’historique garde tout. Sur ordinateur, en vue colonnes, tu peux aussi glisser une carte de candidature d’une colonne à l’autre.'],
+    ['Comment changer le statut d’une candidature ?', 'Ouvre la candidature, choisis le nouveau statut, ajoute une date et un commentaire. L’historique garde tout. Sur ordinateur, en vue colonnes, tu peux aussi glisser une carte d’une colonne à l’autre, pour les candidatures comme pour les offres (vers « Écartées », je te demande la raison ; vers « Postulées », je t’ouvre l’envoi).'],
     ['Qui envoie les relances ?', 'Je les prépare et je te les propose le jour venu. S’il y a une adresse, le mail est prêt dans Gmail. Sinon, la relance indique la plateforme à utiliser ou le numéro à appeler, avec le message à copier. Tu choisis : relancer, reporter ou ne pas relancer.'],
     ['Comment refaire une lettre ?', 'Dans la fiche de l’offre : Retoucher pour corriger toi-même, Refaire pour me demander une nouvelle version (plus courte, plus chaleureuse…). Je la refais au suivi suivant.'],
     ['Mes données sont-elles privées ?', 'Oui. Le site est public, mais tes données ne s’affichent qu’une fois connectée avec ton compte. Personne d’autre ne peut les lire.']];
@@ -998,6 +1067,8 @@ document.addEventListener('click', async e => {
   if (d.act === 'refresh') { t.classList.add('x-spin'); try { await STORE.loadAll(); toast('Données rechargées'); } catch (er) { toast('Rechargement impossible pour le moment'); } t.classList.remove('x-spin'); return; }
   if (d.act === 'addOffer') return addOffer();
   if (d.act === 'addCand') return addCand();
+  if (d.act === 'voir30') { S.ui.candFilter = 'sans30'; S.ui.q = ''; return go('candidatures'); }
+  if (d.act === 'classer30') return classer30();
   if (d.act === 'addEnt') return addEnt();
   if (d.act === 'addEmp') return addEmp();
   if (d.act === 'addJob') return addJob();
@@ -1025,16 +1096,18 @@ document.addEventListener('click', async e => {
   if (d.pnon) { const e = S.employeurs.find(x => x.id === d.pnon); if (e && await patch('employeurs/' + e.id, { refuse: true })) toast(`${e.nom} retiré de la liste`, { label: 'Annuler', fn: () => patch('employeurs/' + e.id, { refuse: false }) }); return; }
   if (d.rsub !== undefined) { S.ui.reglage = d.rsub || null; render(); window.scrollTo(0, 0); return; }
   if (d.jobfiche) { const [a, b] = d.jobfiche.split('.').map(Number); return openJobFiche(a, b); }
-  if (d.sugg !== undefined) { const c = structuredClone(S.cfg.metiers); const all = c.suggestions || []; const open = all.filter(s => !s.decision); const s = open[+d.sugg]; s.decision = d.ok === '1' ? 'oui' : 'non'; if (d.ok === '1') { const f = c.familles.find(x => norm(x.nom) === norm(s.famille)) || c.familles.find(x => norm(x.nom).includes(norm(s.famille).split(' ')[0])) || c.familles[0]; f.metiers.push({ label: s.label, actif: true, ajoute: true }); } return saveMetiers(c); }
+  if (d.sugg !== undefined) { const c = structuredClone(S.cfg.metiers); const all = c.suggestions || []; const open = all.filter(s => !s.decision); const s = open[+d.sugg]; if (!s) return; if (d.ok !== '1') { s.decision = 'non'; return saveMetiers(c); } const f = c.familles.find(x => norm(x.nom) === norm(s.famille)); if (f) { s.decision = 'oui'; f.metiers.push({ label: s.label, actif: true, ajoute: true }); return saveMetiers(c); } return chooseFamily(c, s); }
   if (d.esave) { const ta = document.getElementById('deb-' + d.esave); if (await patch('entretiens/' + d.esave, { ressenti: ta.value })) { ta.defaultValue = ta.value; toast('Enregistré'); } return; }
   if (d.eset) { const ent = S.entretiens.find(x => x.id === d.eset); if (ent && await patch('entretiens/' + ent.id, { statut: d.v })) toast('Entretien noté : ' + d.v.toLowerCase()); return; }
   if (d.rfb !== undefined || d.rnext !== undefined) {
     const box = t.closest('[data-rev]'), sec = t.closest('[data-ent]'), qs = JSON.parse(sec.querySelector('[data-qs]').textContent), i = +box.dataset.i;
-    if (d.rnext !== undefined) { const n = (i + 1) % qs.length; box.dataset.i = n; box.querySelector('small').textContent = `${n + 1} sur ${qs.length}`; box.querySelector('h4').textContent = qs[n]; box.querySelector('textarea').value = ''; box.querySelector('.x-fb').innerHTML = ''; return; }
+    if (d.rnext !== undefined) { S.ui.revFb = null; const n = (i + 1) % qs.length; box.dataset.i = n; box.querySelector('small').textContent = `${n + 1} sur ${qs.length}`; box.querySelector('h4').textContent = qs[n]; box.querySelector('textarea').value = ''; box.querySelector('.x-fb').innerHTML = ''; return; }
     const ta = box.querySelector('textarea'), ans = ta.value.trim(), fb = box.querySelector('.x-fb');
     if (!ans) { fb.innerHTML = '<p class="x-err">Écris ou dicte ta réponse d’abord.</p>'; return; }
     const ent0 = S.entretiens.find(x => x.id === sec.dataset.ent) || {}; const rv = [...(ent0.revisions || []), { q: qs[i], reponse: ans, date: nowIso() }];
-    if (await patch('entretiens/' + ent0.id, { revisions: rv })) { ta.defaultValue = ta.value; fb.innerHTML = '<div class="x-feedback">Réponse gardée. Je te fais un retour au prochain suivi, ici même.</div>'; }
+    const html = `<div class="x-feedback"><strong>Réponse gardée.</strong> Premier repère :${selfCheck(ans)}<small>Mon retour détaillé arrive au suivi de ${nextSuivi()}, ici même.</small></div>`;
+    S.ui.revFb = { id: ent0.id, i, ans, html };
+    if (await patch('entretiens/' + ent0.id, { revisions: rv })) { ta.defaultValue = ta.value; const box2 = document.querySelector(`[data-ent="${CSS.escape(ent0.id)}"] [data-rev] .x-fb`); (box2 || fb).innerHTML = html; } else S.ui.revFb = null;
   }
 });
 document.addEventListener('submit', e => { if (e.target.id === 'f-regles') { e.preventDefault(); saveRegles(e.target); } });
@@ -1056,7 +1129,22 @@ document.addEventListener('change', async e => {
 });
 /* Glisser-déposer en vue colonnes (candidatures, à la souris) */
 let dragId = null;
-document.addEventListener('dragstart', e => { const c = e.target.closest('[data-cand][draggable]'); if (c) { dragId = c.dataset.cand; e.dataTransfer.effectAllowed = 'move'; } });
+let dragOffer = null;
+document.addEventListener('dragstart', e => { const c = e.target.closest('[data-cand][draggable]'); if (c) { dragId = c.dataset.cand; e.dataTransfer.effectAllowed = 'move'; return; } const o = e.target.closest('[data-offer][draggable]'); if (o) { dragOffer = o.dataset.offer; e.dataTransfer.effectAllowed = 'move'; } });
+document.addEventListener('dragend', () => { dragOffer = null; document.querySelectorAll('.x-col.drop').forEach(x => x.classList.remove('drop')); });
+document.addEventListener('dragover', e => { const col = e.target.closest('[data-ocol]'); if (col && dragOffer) { e.preventDefault(); document.querySelectorAll('.x-col.drop').forEach(x => x !== col && x.classList.remove('drop')); col.classList.add('drop'); } });
+document.addEventListener('drop', async e => {
+  const col = e.target.closest('[data-ocol]'); if (!col || !dragOffer) return; e.preventDefault(); col.classList.remove('drop');
+  const o = S.offres.find(x => x.id === dragOffer); dragOffer = null; if (!o) return;
+  const v = col.dataset.ocol, st = offerStatus(o);
+  if (st === v || (v === 'a_consulter' && st === 'piste')) return;
+  if (isApplied(o)) return toast('Offre déjà postulée : change son statut depuis Candidatures.');
+  if (v === 'ecartee') return ecarterOffre(o);
+  if (v === 'envoyee') return startApply(o);
+  if (v === 'entretien') return toast('Un entretien se note depuis la candidature, une fois que tu as postulé.');
+  const ev = v === 'surveillee' ? 'Surveillée' : v === 'compatible' ? 'Passée en compatible' : st === 'ecartee' ? 'Remise dans mes pistes' : 'Remise à consulter';
+  if (await patch('offres/' + o.id, { statut: v, ...(st === 'ecartee' ? { motifEcart: '' } : {}), historique: withHist(o, ev) })) toast(ev, { label: 'Annuler', fn: () => patch('offres/' + o.id, { statut: o.statut || st, ...(o.motifEcart ? { motifEcart: o.motifEcart } : {}), historique: o.historique || [] }) });
+});
 document.addEventListener('dragover', e => { const col = e.target.closest('[data-col]'); if (col && dragId) { e.preventDefault(); document.querySelectorAll('.x-col.drop').forEach(x => x !== col && x.classList.remove('drop')); col.classList.add('drop'); } });
 document.addEventListener('drop', async e => { const col = e.target.closest('[data-col]'); if (!col || !dragId) return; e.preventDefault(); col.classList.remove('drop'); const c = S.candidatures.find(x => x.id === dragId); dragId = null; if (!c || candStatus(c) === col.dataset.col) return; const v = col.dataset.col; if (await patch('candidatures/' + c.id, { statut: v, historique: [...(c.historique || []), { date: nowIso(), ev: CAND[v][0], par: 'Eli' }], aSynchroniser: true })) toast('Statut mis à jour'); });
 window.addEventListener('hashchange', () => { S.ui.menu = false; S.ui.avatar = false; render(); window.scrollTo(0, 0); });
@@ -1069,7 +1157,7 @@ function loginView(msg, mode) {
   : `<p class="b-page-description">Connecte-toi avec le même compte que pour Entre nous.</p><form id="f-login"><label for="em">Adresse mail</label><input id="em" type="email" autocomplete="email" autocapitalize="none" required><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required><button class="b-button b-button-primary" type="submit">Me connecter</button></form><button class="b-text-button" id="forgot">Mot de passe oublié</button>`}
   <p class="x-login-msg" role="status">${esc(msg || '')}</p></div>`;
   const fl = $('#f-login'); fl && fl.addEventListener('submit', async e => { e.preventDefault(); $('.x-login-msg').textContent = 'Connexion…'; const { error } = await STORE.signIn($('#em').value.trim(), $('#pw').value); if (error) loginView('Adresse ou mot de passe incorrect.'); });
-  const fg = $('#forgot'); fg && fg.addEventListener('click', async () => { const em = $('#em').value.trim(); if (!em) return; await STORE.reset(em); loginView('Je t’ai envoyé un mail pour choisir un nouveau mot de passe. Ouvre le lien depuis ce téléphone.'); });
+  const fg = $('#forgot'); fg && fg.addEventListener('click', async () => { const em = $('#em').value.trim(); if (!isEmail(em)) { $('.x-login-msg').textContent = 'Indique d’abord ton adresse mail, puis appuie de nouveau sur « Mot de passe oublié ».'; $('#em').focus(); return; } await STORE.reset(em); loginView('Je t’ai envoyé un mail pour choisir un nouveau mot de passe. Ouvre le lien depuis ce téléphone.'); });
   const fp = $('#f-pw'); fp && fp.addEventListener('submit', async e => { e.preventDefault(); const { error } = await STORE.setPassword($('#pw1').value); if (error) loginView('Ce mot de passe ne convient pas (6 caractères minimum).', 'nouveau'); else { history.replaceState(null, '', location.pathname); start(); } });
 }
 let started = false;

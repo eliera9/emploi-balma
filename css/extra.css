@@ -459,3 +459,11 @@ button.x-rdv:first-of-type{border-top:0}
 .x-prop-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin:4px 0 14px;border:1px solid var(--border);border-radius:14px;background:var(--muted)}
 .x-prop-why{margin:8px 0 2px;font-size:14px;line-height:1.45;color:var(--muted-foreground)}
 @media (max-width:640px){.x-prop-banner{flex-direction:column;align-items:stretch}}
+
+/* Révision d'entretien : premier repère immédiat */
+.x-selfcheck{list-style:none;padding:0;margin:6px 0 8px;white-space:normal}
+.x-selfcheck li{font-size:.92rem;line-height:1.5}
+.x-selfcheck li.ko{color:var(--muted-foreground)}
+.x-feedback small{display:block;color:var(--muted-foreground);white-space:normal}
+.x-ocard[draggable="true"]{cursor:grab}
+.x-ocard[draggable="true"]:active{cursor:grabbing}
