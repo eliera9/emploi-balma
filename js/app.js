@@ -404,10 +404,10 @@ function renderSheet(o0, c) {
   const dates = (() => { const d = daysTo(o.cloture); const parts = []; if (o.publiee) parts.push('Publiée le ' + fmtD(o.publiee)); if (o.cloture) parts.push('Clôture le ' + fmtD(o.cloture) + (d === null ? '' : d < 0 ? ' (date passée)' : d === 0 ? ' (aujourd’hui)' : ` (dans ${d} j)`)); return parts.join('\n'); })();
   const refHtml = (() => { const links = (Array.isArray(o.sourcesLiens) ? o.sourcesLiens : []).filter(l => safeUrl(l.url)); if (!links.length && safeUrl(o.url)) links.push({ nom: o.site || '', url: o.url }); const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Lien'; } }; const txt = [o.reference ? 'Réf. ' + o.reference : '', o.source].filter(Boolean).join(' · '); return (txt ? `<span class="x-ref-txt">${esc(txt)}</span>` : '') + (links.length ? `<span class="x-ref-links">${links.map(l => `<a class="x-btn" href="${esc(l.url)}" target="_blank" rel="noopener">${ic('external-link')}${esc(l.nom || host(l.url))}</a>`).join('')}</span>` : ''); })();
   const F = [
-    ['briefcase-business', 'Contrat', o.contrat ? esc(o.contrat) : ''], ['wallet', 'Salaire', o.salaire ? esc(o.salaire) : ''], ['clock3', 'Horaires', hor, 'er-horaires'],
+    ['briefcase-business', 'Contrat', o.contrat ? esc(o.contrat) : ''], ['wallet', 'Salaire', o.salaire ? esc(o.salaire) + netHint(o.salaire) : ''], ['clock3', 'Horaires', hor, 'er-horaires'],
     ['route', 'Accessibilité', o.accessibilite ? esc(o.accessibilite) : ''], ['house', 'Télétravail', o.teletravail ? esc(o.teletravail) : ''], ['calendar-days', 'Dates', dates ? `<span class="x-pre">${esc(dates)}</span>` : ''],
     ['graduation-cap', 'Profil demandé', o.profilDemande ? esc(o.profilDemande) : ''], ['gift', 'Avantages', o.avantages ? esc(o.avantages) : ''], ['shapes', 'Famille de métier', o.famille ? esc(o.famille) : ''],
-    ['user-round', 'Contact recruteur', o.contact || o.email ? esc([o.contact, o.email].filter(Boolean).join(' · ')) : ''], ['hash', 'Référence et source', refHtml, 'er-ref']];
+    ['user-round', 'Contact recruteur', o.contact || o.email ? esc([o.contact, o.email].filter(Boolean).join(' · ')) + contactBtns(o) : ''], ['hash', 'Référence et source', refHtml, 'er-ref']];
   const ASK = ['Contrat', 'Salaire', 'Horaires', 'Télétravail', 'Profil demandé', 'Avantages', 'Contact recruteur'];
   const missing = F.filter(f => !f[2] && ASK.includes(f[1])).map(f => f[1].toLowerCase());
   const lien = sentences(o.lien);
@@ -430,6 +430,8 @@ function renderSheet(o0, c) {
     ${(o.criteres || []).length ? `<div class="er-facts" style="margin-top:16px"><h3>Mes critères</h3><ul class="x-crit">${o.criteres.map(cr => `<li><span class="${esc(cr.etat)}">${ic(cr.etat === 'ok' ? 'list-checks' : cr.etat === 'bloquant' ? 'x' : 'eye')}</span><span><strong>${esc(cr.nom)}</strong>${cr.detail ? `<small>${esc(cr.detail)}</small>` : ''}</span></li>`).join('')}</ul></div>` : ''}
     <div class="b-detail-links"><h3>Documents et liens</h3>
       ${safeUrl(o.url) ? `<a class="x-linkcard" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer"><span class="x-lc-ic">${ic('external-link')}</span><span class="x-lc-tx"><b>Voir l’annonce${o.lienAVerifier ? ' (lien à vérifier)' : ''}</b><small>${esc((() => { try { return new URL(o.url).hostname.replace(/^www\./, ''); } catch (e) { return 'Site de l’offre'; } })())}</small></span>${ic('chevron-right')}</a>` : ''}
+      ${trajetCard(o)}
+      ${isCand && (c.docsEnvoyes || []).length ? `<p class="x-sent-line">${ic('check')}<span>Envoyé avec la candidature : ${esc(sentLabel(c.docsEnvoyes))}</span></p>` : ''}
       ${!isCand || hasDoc(o, 'cv') ? docLine(o, 'cv', 'file-pen-line', 'CV adapté') : ''}
       ${!isCand || hasDoc(o, 'ats') ? docLine(o, 'ats', 'file-text', 'CV version ATS (sites de recrutement)') : ''}
       ${!isCand || hasDoc(o, 'lettre') ? docLine(o, 'lettre', 'file-text', 'Lettre de motivation adaptée') : ''}
@@ -444,9 +446,12 @@ function renderSheet(o0, c) {
       <p class="x-status-now">${badge(cst, CAND)}${(hist[hist.length - 1] || {}).date ? `<small>Depuis le ${esc(fmtD(hist[hist.length - 1].date))}</small>` : ''}</p>
       <p class="x-status-help">${ic('refresh-cw')}Je le mets à jour automatiquement quand un mail du recruteur arrive. Tu peux aussi le changer ici.</p>
       <label for="c-st">Nouveau statut</label><select id="c-st">${Object.entries(CAND).map(([k, [l]]) => `<option value="${k}" ${k === cst ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      ${motifGroups(c, cst)}
       <label for="c-date">Date</label><input id="c-date" type="date" value="${iso(new Date())}">
       <label for="c-com">Commentaire</label><input id="c-com" placeholder="Appel de la RH, entretien proposé le 12/12">
-      <button type="button" class="b-button b-button-primary" data-cst style="width:100%;margin-top:12px">Mettre à jour le statut</button><button type="button" class="x-del-link" data-cdel>Supprimer la candidature</button></section>
+      <button type="button" class="b-button b-button-primary" data-cst style="width:100%;margin-top:12px">Mettre à jour le statut</button>
+      ${exchZone()}
+      <button type="button" class="x-del-link" data-cdel>Supprimer la candidature</button></section>
     <section class="b-choice-editor x-cand-mails"><h3>Mails</h3>${(c.gmailThreads || []).length ? c.gmailThreads.map(t => `<a class="x-linkcard" href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(t.id)}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('messages-square')}</span><span class="x-lc-tx"><b>${esc(t.sujet || 'Échange')}</b><small>${esc([t.de, fmtD(t.date)].filter(Boolean).join(' · '))}</small></span>${ic('chevron-right')}</a>`).join('') : '<p class="x-empty-small">Aucun mail relié pour l’instant.</p>'}
       ${rels.length ? `<h4 class="x-mini-title">Relances</h4>${rels.map(r => `<p class="x-rel-line">${esc(fmtD(r.echeance || r.dateEnvoi))} · ${esc({ a_decider: 'À décider', a_venir: 'À venir', faites: 'Faite' }[relGroup(r)])}</p>`).join('')}` : ''}</section>`
     : applied ? `<section class="b-choice-editor"><h3>Mon choix</h3><p>${badge(st, STAGES)}</p>${(() => { const cc = S.candidatures.find(x => x.offreId === o.id) || S.candidatures.find(x => linkedOffer(x) === o); return cc ? `<button type="button" class="b-button b-button-secondary" data-opencand="${esc(cc.id)}" style="width:100%;margin-top:8px">Voir ma candidature</button>` : ''; })()}</section>`
@@ -456,6 +461,7 @@ function renderSheet(o0, c) {
       ${actions.length ? `<section class="er-rubric x-actions"><h4>${ic('list-checks')}Actions à faire<small>${actions.filter(a => a.done).length} sur ${actions.length} faite${actions.filter(a => a.done).length > 1 ? 's' : ''}</small></h4><div class="x-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${actions.length}" aria-valuenow="${actions.filter(a => a.done).length}"><i style="width:${Math.round(actions.filter(a => a.done).length / actions.length * 100)}%"></i></div>${actions.map((a, i) => `<label class="x-task"><input type="checkbox" data-task="${i}" ${a.done ? 'checked' : ''}><span class="x-box" aria-hidden="true">${ic('check')}</span><span class="x-task-t">${esc(a.t)}</span></label>`).join('')}</section>` : ''}
       ${(o.questions || []).length ? `<section class="er-rubric"><h4>${ic('messages-square')}Les questions à poser</h4><ul class="x-qs">${o.questions.map(q => `<li><span>?</span>${esc(q)}</li>`).join('')}</ul></section>` : ''}
     </section>` : ''}
+    ${isCand || o.id ? notesZone(o.notes) : ''}
     <section class="b-note-editor er-history"><div class="er-history-title"><h3>Historique</h3></div><ul class="er-log">${histItems(hist)}</ul></section>
   </aside></div>
   ${fixedActions ? `<div class="x-sticky-actions">${fixedActions}</div>` : ''}
@@ -465,21 +471,31 @@ function renderSheet(o0, c) {
   document.body.appendChild(d); d.tabIndex = -1; d.showModal(); d.focus();
   if (isCand && window.matchMedia('(max-width: 1000px)').matches) { const z = d.querySelector('.x-status-zone'), m = d.querySelector('.b-detail-main'); if (z && m) m.prepend(z); }
   d.addEventListener('cancel', e => { e.preventDefault(); closeModal(); });
-  d.addEventListener('input', e => { if (e.target.matches && e.target.matches('.x-frm-ta')) growTa(e.target); });
+  d.addEventListener('input', e => { if (e.target.matches && e.target.matches('.x-frm-ta')) growTa(e.target); if (e.target.id === 'x-exch-t') $('.x-exch-msg', d).innerHTML = ''; });
+  d.addEventListener('change', e => {
+    if (e.target.id === 'c-st') return showMotifs(d, e.target.value);
+    if (e.target.id === 'x-notes') return notesSave(d, isCand ? 'candidatures/' + c.id : 'offres/' + o.id, isCand ? 'mesNotes' : 'notes');
+  });
   d.addEventListener('click', async e => {
     const t = e.target.closest('button, input[type=checkbox]'); if (!t) { if (e.target === d) closeModal(); return; }
     if (t.hasAttribute('data-close')) return closeModal();
+    if (t.hasAttribute('data-notesave')) return notesSave(d, isCand ? 'candidatures/' + c.id : 'offres/' + o.id, isCand ? 'mesNotes' : 'notes');
+    if (t.dataset.motif) { t.closest('.x-chips').querySelectorAll('[data-motif]').forEach(x => x.classList.toggle('on', x === t && !x.classList.contains('on'))); return; }
+    if (t.hasAttribute('data-exch')) { const f = $('.x-exch-form', d); f.hidden = !f.hidden; if (!f.hidden) $('#x-exch-t', d).focus(); return; }
+    if (t.dataset.exchtype) { t.closest('.x-chips').querySelectorAll('[data-exchtype]').forEach(x => x.classList.toggle('on', x === t)); return; }
+    if (t.hasAttribute('data-exchcancel')) { $('.x-exch-form', d).hidden = true; $('#x-exch-t', d).value = ''; return; }
+    if (t.hasAttribute('data-exchsave')) return exchSave(d, c, t);
     if (t.dataset.opencand) { closeModal(); return openCand(t.dataset.opencand); }
     if (t.hasAttribute('data-cdel')) { t.textContent = 'Confirmer la suppression'; t.removeAttribute('data-cdel'); t.setAttribute('data-cdel2', ''); return; }
     if (t.hasAttribute('data-cdel2')) { try { await S.db.doc('candidatures/' + c.id).delete(); for (const r of rels.filter(r => relGroup(r) !== 'faites')) await patch('relances/' + r.id, { statut: 'annulee', motif: 'Candidature supprimée' }); if (offre && isApplied(offre)) await patch('offres/' + offre.id, { statut: 'a_consulter', candidature: '', historique: withHist(offre, 'Candidature supprimée, offre remise dans mes pistes') }); toast('Candidature supprimée'); closeModal(); } catch (er) { toast('Suppression impossible'); } return; }
-    if (t.hasAttribute('data-cst')) { const v = $('#c-st', d).value, dte = $('#c-date', d).value, com = $('#c-com', d).value; const h = [...hist, { date: dte || nowIso(), ev: CAND[v][0], note: com, par: 'Eli' }]; if (await patch('candidatures/' + c.id, { statut: v, historique: h, aSynchroniser: true })) { toast('Statut mis à jour'); await closeRelances(c.id, v); if (offre) { const map = { en_cours: 'etude', entretien: 'entretien', reponse_positive: 'reponse_positive', embauchee: 'embauchee', refusee: 'refus' }; map[v] && patch('offres/' + offre.id, { statut: map[v], historique: withHist(offre, STAGES[map[v]][0], com) }); } closeModal(); } return; }
+    if (t.hasAttribute('data-cst')) { const v = $('#c-st', d).value, dte = $('#c-date', d).value, com = $('#c-com', d).value, motif = pickedMotif(d, v), cur = S.candidatures.find(x => x.id === c.id) || c; const h = [...((cur.historique || []).length ? cur.historique : hist), { date: dte || nowIso(), ev: CAND[v][0], note: com || motif, par: 'Eli' }]; if (await patch('candidatures/' + c.id, { statut: v, historique: h, aSynchroniser: true, ...(motif ? { [v === 'refusee' ? 'motifRefus' : 'motifAbandon']: motif } : {}) })) { toast('Statut mis à jour'); await closeRelances(c.id, v); if (offre) { const map = { en_cours: 'etude', entretien: 'entretien', reponse_positive: 'reponse_positive', embauchee: 'embauchee', refusee: 'refus' }; map[v] && patch('offres/' + offre.id, { statut: map[v], historique: withHist(offre, STAGES[map[v]][0], com) }); } closeModal(); } return; }
     if (t.hasAttribute('data-apply')) return startApply(o);
     if (t.hasAttribute('data-ecarter')) return ecarterOffre(o);
     if (t.dataset.choice) { const v = t.dataset.choice; const ok = await patch('offres/' + o.id, { statut: v, ...(v === 'a_consulter' ? { motifEcart: '' } : {}), historique: withHist(o, v === 'a_consulter' ? (st === 'ecartee' ? 'Remise dans mes pistes' : 'Ne plus surveiller') : STAGES[v][0]) }); if (ok) { toast(v === 'surveillee' ? 'Offre surveillée' : st === 'ecartee' ? 'Remise dans tes pistes' : 'Surveillance retirée'); closeModal(); } return; }
     if (t.dataset.task !== undefined) { const tgt = isCand && (c.actions || !o.id) ? 'candidatures/' + c.id : o.id ? 'offres/' + o.id : ''; if (!tgt) return; actions[+t.dataset.task] = { ...actions[+t.dataset.task], done: t.checked }; const rb = t.closest('.er-rubric'), nd = actions.filter(x => x.done).length, sm = rb.querySelector('h4 small'), pb = rb.querySelector('.x-prog'); if (sm) sm.textContent = `${nd} sur ${actions.length} faite${nd > 1 ? 's' : ''}`; if (pb) { pb.setAttribute('aria-valuenow', nd); pb.firstElementChild.style.width = Math.round(nd / actions.length * 100) + '%'; } patch(tgt, { actions: actions.map(x => ({ ...x })) }); return; }
     if (t.dataset.preview) return previewDoc(o, t.dataset.preview, d);
     if (t.dataset.dl) return downloadDoc(o, t.dataset.dl);
-    if (t.dataset.copy) { const txt = t.dataset.copy === 'mail' ? `${o.mail.objet ? 'Objet : ' + o.mail.objet + '\n\n' : ''}${o.mail.corps}` : String((formShown[+t.dataset.copy.split('-')[1]] || {}).r ?? ''); return copyText(txt); }
+    if (t.dataset.copy) { const txt = t.dataset.copy === 'mail' ? `${o.mail.objet ? 'Objet : ' + o.mail.objet + '\n\n' : ''}${o.mail.corps}` : t.dataset.copy === 'lettre' ? String(o.lettreTexte || '') : String((formShown[+t.dataset.copy.split('-')[1]] || {}).r ?? ''); return copyText(txt); }
     if (t.dataset.formedit !== undefined) return formEdit(d, formShown, +t.dataset.formedit);
     if (t.dataset.formcancel !== undefined) return formView(d, formShown, +t.dataset.formcancel);
     if (t.dataset.formsave !== undefined) return formSave(o, d, formShown, +t.dataset.formsave, t);
@@ -573,6 +589,89 @@ async function formSend(o, d, btn, showHist) {
   if (showHist) { const log = $('.er-log', d); if (log) log.innerHTML = histItems(historique); }
   toast('Questions envoyées à Claude');
 }
+
+/* --- Fiche : salaire net, trajet, contact, notes, motifs, échanges --- */
+const fmtE = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const parseEuros = s => (String(s).match(/\d[\d\s.  ]*(?:,\d+)?/g) || []).map(x => parseFloat(x.replace(/[\s.  ](?=\d{3}\b)/g, '').replace(/\s/g, '').replace(',', '.'))).filter(n => n > 0);
+function netHint(sal) {
+  const s = String(sal || ''); if (!/brut/i.test(s) || /\bnet\b/i.test(s)) return '';
+  const unit = /\b(an|annuel|annuelle)\b|\/\s*an\b|par an|k\s*€/i.test(s) ? 'an' : /€\s*\/\s*h\b|\/\s*heure|horaire|de l.heure|par heure/i.test(s) ? 'h' : 'mois';
+  let v = parseEuros(s); if (/k\s*€/i.test(s)) v = v.map(n => n < 1000 ? n * 1000 : n);
+  const [lo, hi] = { mois: [900, 8000], an: [10000, 100000], h: [9, 60] }[unit];
+  v = v.filter(n => n >= lo && n <= hi).slice(0, 2); if (!v.length) return '';
+  const nets = [...new Set(v.map(n => Math.round((unit === 'an' ? n / 12 : unit === 'h' ? n * 151.67 : n) * 0.78 / 10) * 10))].sort((a, b) => a - b);
+  const min = Number(((S.cfg.profil || {}).regles || {}).salaireMin) || 1900;
+  return `<span class="x-net">Environ ${nets.map(fmtE).join(' à ')} € net par mois${unit === 'h' ? ' à 35 h' : ''}${nets[nets.length - 1] < min ? `<b>Sous ton minimum de ${fmtE(min)} € net : à négocier</b>` : ''}</span>`;
+}
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function trajetUrl(dest) {
+  const co = (S.cfg.profil || {}).coordonnees, from = (co && typeof co === 'object' && co.adresse) || 'Balma, France';
+  return isApple() ? `https://maps.apple.com/?saddr=${encodeURIComponent(from)}&daddr=${encodeURIComponent(dest)}&dirflg=r` : `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(dest)}&travelmode=transit`;
+}
+function trajetCard(o) {
+  if (!o.commune && !o.adresse) return '';
+  const dest = [o.adresse || o.employeur, o.commune].filter(Boolean).join(', ');
+  return `<a class="x-linkcard" href="${esc(trajetUrl(dest))}" target="_blank" rel="noopener"><span class="x-lc-ic">${ic('route')}</span><span class="x-lc-tx"><b>Voir le trajet depuis Balma</b><small>En transports · ${isApple() ? 'Plans' : 'Google Maps'}</small></span>${ic('chevron-right')}</a>`;
+}
+function contactBtns(o) {
+  const tel = phoneOf(o.contact) || phoneOf(o.telephone), mail = firstEmail(o.email, o.contact);
+  if (!tel && !mail) return '';
+  return `<span class="x-contact-btns">${tel ? `<a class="x-btn" href="tel:${esc(tel.replace(/[\s.-]/g, ''))}">${ic('messages-square')}Appeler</a>` : ''}${mail ? `<a class="x-btn" href="${esc(gmailCompose(mail, o.poste ? 'Candidature – ' + o.poste : '', ''))}" target="_blank" rel="noopener">${ic('arrow-up-right')}Écrire</a>` : ''}</span>`;
+}
+const SENT_LABEL = { cv: 'CV', ats: 'CV version ATS', lettre: 'lettre' };
+const sentLabel = list => list.map(k => SENT_LABEL[k] || k).join(', ').replace(/, ([^,]*)$/, ' et $1').replace(/^./, x => x.toUpperCase());
+function sentBox(o) {
+  return `<fieldset class="x-sent-docs"><legend>J’ai envoyé</legend>${[['cv', hasDoc(o, 'cv') ? 'CV adapté' : 'Mon CV'], ['ats', 'CV version ATS'], ['lettre', hasDoc(o, 'lettre') ? 'Lettre adaptée' : 'Lettre de motivation']].map(([k, l]) => `<label class="x-check"><input type="checkbox" name="sent" value="${k}" ${k !== 'ats' && hasDoc(o, k) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>`;
+}
+const sentOf = m => [...m.querySelectorAll('[name=sent]:checked')].map(x => x.value);
+function notesZone(val) {
+  return `<section class="b-choice-editor x-mynotes"><h3>Mes notes</h3><textarea id="x-notes" class="x-frm-ta" aria-label="Mes notes" placeholder="Appelée le 3/12, rappeler lundi">${esc(val || '')}</textarea><div class="x-docrow"><button type="button" class="x-btn" data-notesave>Enregistrer</button><span class="x-notes-st" role="status"></span></div></section>`;
+}
+async function notesSave(d, path, field) {
+  const ta = $('#x-notes', d), st = $('.x-notes-st', d); if (!ta) return;
+  if (ta.value === ta.defaultValue) { st.textContent = 'Déjà enregistré'; setTimeout(() => { st.textContent = ''; }, 2000); return; }
+  if (await patch(path, { [field]: ta.value.trim() })) { ta.defaultValue = ta.value; st.textContent = 'Enregistré'; setTimeout(() => { st.textContent = ''; }, 2500); }
+}
+const MOTIFS_FIN = { refusee: ['Poste pourvu', 'Profil', 'Expérience', 'Salaire', 'Sans motif donné'], abandonnee: ['Plus intéressée', 'Trajet', 'Salaire', 'Horaires', 'Autre'] };
+function motifGroups(c, cst) {
+  return Object.entries(MOTIFS_FIN).map(([k, list]) => { const cur = k === 'refusee' ? c.motifRefus : c.motifAbandon; return `<div class="x-motifs" data-for="${k}" ${cst === k ? '' : 'hidden'}><span class="x-motifs-l">${k === 'refusee' ? 'Pourquoi ce refus ?' : 'Pourquoi l’abandonner ?'}</span><div class="x-chips">${list.map(m => `<button type="button" class="x-chip ${cur === m ? 'on' : ''}" data-motif="${esc(m)}" aria-pressed="${cur === m}">${esc(m)}</button>`).join('')}</div></div>`; }).join('');
+}
+function showMotifs(d, v) { d.querySelectorAll('.x-motifs').forEach(g => { g.hidden = g.dataset.for !== v; }); }
+function pickedMotif(d, v) { const g = d.querySelector(`.x-motifs[data-for="${v}"]`); const b = g && g.querySelector('[data-motif].on'); return b ? b.dataset.motif : ''; }
+function askMotif(c, v) {
+  modal(`<h2>${v === 'refusee' ? 'Pourquoi ce refus ?' : 'Pourquoi l’abandonner ?'}</h2><p class="b-page-description">${esc(c.poste)} · ${esc(c.entreprise)}</p>
+  <div class="x-chips">${MOTIFS_FIN[v].map(m => `<button type="button" class="x-chip" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+  <div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Passer</button></div>`, m => {
+    m.querySelector('[data-x]').onclick = closeModal;
+    m.addEventListener('click', async e => { const b = e.target.closest('[data-m]'); if (!b) return; if (await patch('candidatures/' + c.id, { [v === 'refusee' ? 'motifRefus' : 'motifAbandon']: b.dataset.m })) { toast('Motif noté'); closeModal(); } });
+  });
+}
+const EXCH = [['Appel', 'Appel'], ['Mail', 'Mail'], ['Sur place', 'Passage sur place']];
+function exchZone() {
+  return `<button type="button" class="b-button b-button-secondary" data-exch style="width:100%;margin-top:8px">Noter un échange</button>
+  <div class="x-exch-form" hidden><div class="x-chips" role="group" aria-label="Type d’échange">${EXCH.map(([k], i) => `<button type="button" class="x-chip ${i === 0 ? 'on' : ''}" data-exchtype="${k}">${k}</button>`).join('')}</div>
+    <label for="x-exch-t">Ce qui s’est dit</label><input id="x-exch-t" placeholder="La RH a bien reçu mon dossier, réponse avant le 15">
+    <label for="x-exch-d">Date</label><input id="x-exch-d" type="date" value="${iso(new Date())}" max="${iso(new Date())}">
+    <div class="x-docrow" style="margin-top:10px"><button type="button" class="x-btn primary" data-exchsave>Enregistrer l’échange</button><button type="button" class="x-btn" data-exchcancel>Annuler</button></div><div class="x-exch-msg"></div></div>`;
+}
+async function exchSave(d, c, btn) {
+  const type = (($('[data-exchtype].on', d) || {}).dataset || {}).exchtype || 'Appel', txt = $('#x-exch-t', d).value.trim(), dte = $('#x-exch-d', d).value || iso(new Date());
+  if (!txt) { $('.x-exch-msg', d).innerHTML = '<p class="x-err">Écris en quelques mots ce qui s’est dit.</p>'; $('#x-exch-t', d).focus(); return; }
+  const cur = S.candidatures.find(x => x.id === c.id) || c, ev = (EXCH.find(x => x[0] === type) || EXCH[0])[1];
+  const historique = [...(cur.historique || []), { date: dte, ev, note: txt, par: 'Eli' }];
+  btn.disabled = true; const ok = await patch('candidatures/' + c.id, { historique }); btn.disabled = false;
+  if (!ok) return;
+  $('#x-exch-t', d).value = ''; $('.x-exch-msg', d).innerHTML = ''; $('.x-exch-form', d).hidden = true;
+  const log = $('.er-log', d); if (log) log.innerHTML = histItems(historique);
+  toast('Échange noté dans l’historique');
+}
+const REP_LABEL = { accuse: 'Accusé de réception', refus: 'Refus', demande: 'Demande du recruteur', entretien: 'Entretien proposé', test: 'Test à passer', contact: 'Contact du recruteur', autre: 'Mail reçu' };
+function lastNews(c) {
+  const ev = [];
+  (c.historique || []).forEach(h => { if (h && h.date && h.ev && !/^Candidature envoyée/i.test(h.ev)) ev.push({ d: h.date, t: h.ev }); });
+  S.reponses.filter(r => r.candidature === c.id && !r.spam && r.date).forEach(r => ev.push({ d: r.date, t: REP_LABEL[r.type] || 'Mail reçu' }));
+  return ev.filter(x => toDate(x.d)).sort((a, b) => toDate(b.d) - toDate(a.d))[0] || null;
+}
 const DOC_NOMS = { cv: 'CV_Elisa_Sounard.pdf', ats: 'CV_Elisa_Sounard_ATS.pdf', lettre: 'Lettre_de_motivation_Elisa_Sounard.pdf' };
 const driveId = (o, kind) => { const d = o.docs || {}; const id = (d[kind + 'Id'] || driveIdOf(d[kind + 'Drive']) || '').trim(); return /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : ''; };
 const hasDoc = (o, kind) => { const d = o.docs || {}; return !!(safeUrl(d[kind + 'Url']) || driveId(o, kind)); };
@@ -584,7 +683,7 @@ function docLine(o, kind, icon, label) {
   if (kind === 'lettre') items.push(`<button type="button" class="x-menu-it" data-edit-letter>${ic('pencil-line')}<span>Retoucher le texte<small>Tu corriges toi-même</small></span></button>`);
   items.push(`<button type="button" class="x-menu-it" data-redo="${kind}">${ic('refresh-cw')}<span>Demander à Claude de refaire<small>Avec ta consigne</small></span></button>`);
   return `<div class="er-doc x-docline">${ic(icon)}<span>${esc(label)}<small>${ok ? esc(docName(o, kind)) : 'Je le prépare au prochain suivi'}</small></span>${ok ? `<button type="button" class="x-eye" data-preview="${kind}" aria-label="Aperçu de ${esc(label)}">${ic('eye')}</button>` : ''}</div>
-      <div class="x-docrow">${ok ? `<button class="x-btn primary" data-dl="${kind}">${ic('download')}Télécharger</button>` : ''}<details class="x-menu"><summary class="x-btn">${ic('pencil-line')}Modifier${ic('chevron-down')}</summary><div class="x-menu-pop">${items.join('')}</div></details></div>`;
+      <div class="x-docrow">${ok ? `<button class="x-btn primary" data-dl="${kind}">${ic('download')}Télécharger</button>` : ''}${kind === 'lettre' && o.lettreTexte ? `<button type="button" class="x-btn" data-copy="lettre">${ic('file-text')}Copier la lettre</button>` : ''}<details class="x-menu"><summary class="x-btn">${ic('pencil-line')}Modifier${ic('chevron-down')}</summary><div class="x-menu-pop">${items.join('')}</div></details></div>${kind === 'lettre' && o.lettreTexte ? `<details class="er-source-data x-frm-box x-lettre"><summary>Lire le texte de la lettre</summary><p class="x-frm-r">${esc(o.lettreTexte)}</p></details>` : ''}`;
 }
 function previewDoc(o, kind, d) {
   const box = $('#x-doc-preview', d); if (!box) return;
@@ -635,12 +734,13 @@ function startApply(o) {
   <div class="x-docrow">${u ? `<a class="x-btn primary" href="${esc(u)}" target="_blank" rel="noopener">${ic('external-link')}Ouvrir l’annonce</a>` : o.type === 'spontanee' ? '' : '<span class="x-err">Lien de l’annonce introuvable : je le cherche au prochain suivi.</span>'}
   ${['cv', 'ats', 'lettre'].filter(k => hasDoc(o, k)).map(k => `<button class="x-btn" data-dl="${k}">${ic('download')}${k === 'cv' ? 'Mon CV' : k === 'ats' ? 'CV ATS' : 'Ma lettre'}</button>`).join('')}${o.mail && o.mail.corps ? `<button class="x-btn" data-copy>${ic('file-text')}Copier le message</button>` : ''}</div>
   ${(o.formulaire || []).length ? `<p style="font-size:.85rem;color:var(--muted-foreground)">Les réponses prêtes pour le formulaire sont dans la fiche.</p>` : ''}
+  ${sentBox(o)}
   <label for="ap-d">${o.type === 'spontanee' ? 'Envoyée le' : 'J’ai postulé le'}</label><input id="ap-d" type="date" value="${iso(new Date())}" max="${iso(new Date())}">
   <div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Plus tard</button><button class="b-button b-button-primary" data-done>${o.type === 'spontanee' ? 'Je l’ai envoyée' : 'J’ai postulé'}</button></div>`, m => {
     m.querySelector('[data-x]').onclick = closeModal;
     m.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => downloadDoc(o, b.dataset.dl));
     const cp = m.querySelector('[data-copy]'); cp && (cp.onclick = () => copyText(o.mail.corps));
-    m.querySelector('[data-done]').onclick = async () => { if (await recordApplication(o, via, null, $('#ap-d', m).value)) { closeModal(); toast('Candidature enregistrée : relance prévue dans 7 jours ouvrés'); } };
+    m.querySelector('[data-done]').onclick = async () => { if (await recordApplication(o, via, null, $('#ap-d', m).value, sentOf(m))) { closeModal(); toast('Candidature enregistrée : relance prévue dans 7 jours ouvrés'); } };
   });
 }
 function applyByMail(o, email) {
@@ -654,19 +754,20 @@ function applyByMail(o, email) {
   <label>Pièces jointes</label><div class="x-attach">${draft ? `<span>${esc(docName(o, 'cv'))}</span><span>${esc(docName(o, 'lettre'))}</span>` : '<span class="x-err">Le brouillon avec pièces jointes arrive au prochain suivi. En attendant, le mail s’ouvre sans pièce jointe : ajoute ton CV et ta lettre avant d’envoyer.</span>'}</div>
   <div class="x-docrow" style="margin-top:14px">${draft ? `<a class="x-btn primary" href="${esc(draft)}" target="_blank" rel="noopener">${ic('arrow-up-right')}Ouvrir le brouillon dans Gmail</a>` : `<a class="x-btn primary" href="${esc(gmailCompose(email, objet, corps))}" target="_blank" rel="noopener">${ic('arrow-up-right')}Écrire le mail dans Gmail</a>`}${['cv', 'lettre'].filter(k => hasDoc(o, k)).map(k => `<button class="x-btn" data-dl="${k}">${ic('download')}${k === 'cv' ? 'CV' : 'Lettre'}</button>`).join('')}</div>
   <p style="font-size:.85rem;color:var(--muted-foreground)">Le mail part depuis Gmail quand tu appuies sur Envoyer. Reviens ensuite confirmer ici.</p>
+  ${sentBox(o)}
   <label for="ap-d">Envoyé le</label><input id="ap-d" type="date" value="${iso(new Date())}" max="${iso(new Date())}">
   <div class="x-sheet-foot"><button class="b-button b-button-secondary" data-x>Plus tard</button><button class="b-button b-button-primary" data-done>J’ai envoyé</button></div>`, m => {
     m.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => downloadDoc(o, b.dataset.dl));
     m.querySelector('[data-x]').onclick = closeModal;
-    m.querySelector('[data-done]').onclick = async () => { if (await recordApplication(o, 'Mail direct', { to: email, threadId: m0.threadId || '', objet }, $('#ap-d', m).value)) { closeModal(); toast('Candidature enregistrée : relance prévue dans 7 jours ouvrés'); } };
+    m.querySelector('[data-done]').onclick = async () => { if (await recordApplication(o, 'Mail direct', { to: email, threadId: m0.threadId || '', objet }, $('#ap-d', m).value, sentOf(m))) { closeModal(); toast('Candidature enregistrée : relance prévue dans 7 jours ouvrés'); } };
   });
 }
-async function recordApplication(o, via, mailInfo, dateStr) {
+async function recordApplication(o, via, mailInfo, dateStr, sent = []) {
   const cid = 'CAN-' + o.id.slice(0, 60);
   const d = toDate(dateStr) || new Date();
   const exists = S.candidatures.find(x => x.id === cid || x.offreId === o.id);
-  const cand = { entreprise: o.employeur, poste: o.poste, dateEnvoi: iso(d), statut: 'en_attente', via, lieu: o.commune || '', contrat: o.contrat || '', salaire: o.salaire || '', url: o.url || '', contact: mailInfo ? mailInfo.to : '', offreId: o.id, employeurId: o.employeurId || '', famille: o.famille || '', gmailThreads: mailInfo && mailInfo.threadId ? [{ id: mailInfo.threadId, sujet: mailInfo.objet, date: nowIso() }] : [], historique: [{ date: iso(d), ev: 'Candidature envoyée', note: via, par: 'Eli' }], aSynchroniser: true };
-  const ok = exists ? await patch('candidatures/' + exists.id, { dateEnvoi: cand.dateEnvoi, via, offreId: o.id, historique: [...(exists.historique || []), cand.historique[0]] }) : await save('candidatures/' + cid, cand);
+  const cand = { entreprise: o.employeur, poste: o.poste, dateEnvoi: iso(d), statut: 'en_attente', via, lieu: o.commune || '', contrat: o.contrat || '', salaire: o.salaire || '', url: o.url || '', contact: mailInfo ? mailInfo.to : '', offreId: o.id, employeurId: o.employeurId || '', famille: o.famille || '', gmailThreads: mailInfo && mailInfo.threadId ? [{ id: mailInfo.threadId, sujet: mailInfo.objet, date: nowIso() }] : [], historique: [{ date: iso(d), ev: 'Candidature envoyée', note: via, par: 'Eli' }], docsEnvoyes: sent, aSynchroniser: true };
+  const ok = exists ? await patch('candidatures/' + exists.id, { dateEnvoi: cand.dateEnvoi, via, offreId: o.id, docsEnvoyes: sent, historique: [...(exists.historique || []), cand.historique[0]] }) : await save('candidatures/' + cid, cand);
   if (!ok) return false;
   const candId = exists ? exists.id : cid;
   await patch('offres/' + o.id, { statut: 'envoyee', candidature: candId, historique: withHist(o, 'Candidature envoyée', via) });
@@ -709,11 +810,15 @@ function vCandidatures() {
   const sentList = all.filter(c => candStatus(c) !== 'abandonnee'), sent = sentList.length, answered = sentList.filter(hasRealReply).length;
   const rate = sent ? Math.round(answered / sent * 100) : 0;
   const n30 = all.filter(isSans30).length;
-  const list = all.filter(c => candMatch(c, f)).sort((a, b) => String(b.dateEnvoi || '').localeCompare(String(a.dateEnvoi || '')));
+  const byDate = (a, b) => String(b.dateEnvoi || '').localeCompare(String(a.dateEnvoi || ''));
+  const waiting = c => ['en_attente', 'envoyee'].includes(candStatus(c)) && !hasRealReply(c);
+  const cs = S.ui.candSort || 'date';
+  const list = all.filter(c => candMatch(c, f)).sort(cs === 'sansrep' ? (a, b) => (waiting(b) - waiting(a)) || (waiting(a) ? String(a.dateEnvoi || '9999').localeCompare(String(b.dateEnvoi || '9999')) : byDate(a, b)) : cs === 'employeur' ? (a, b) => String(a.entreprise || '').localeCompare(String(b.entreprise || ''), 'fr', { sensitivity: 'base' }) || byDate(a, b) : byDate);
   const board = S.ui.candView === 'colonnes';
   return `${heading('Chaque démarche a sa place', 'Candidatures', 'Retrouve ton historique, les éléments vérifiés et tes notes pour chaque candidature.')}
   <div class="x-kpis x-kpis-line"><div class="x-kpi"><b>${sent}</b><span>candidatures</span></div><div class="x-kpi"><b>${all.filter(c => ['en_attente','envoyee'].includes(candStatus(c))).length}</b><span>en attente</span></div><div class="x-kpi"><b>${all.filter(c => candStatus(c) === 'entretien').length}</b><span>entretiens</span></div><div class="x-kpi" title="${answered} réponses d’un recruteur (refus compris) sur ${sent} candidatures. Les accusés de réception automatiques ne comptent pas."><b>${rate} %</b><span>taux de réponse</span></div></div>
   <div class="b-toolbar"><label class="b-search">${ic('search')}<input id="q-cand" placeholder="Rechercher un poste, un employeur…" value="${esc(S.ui.q)}"></label>
+    ${board ? '' : `<label class="b-filter x-sort x-sort-cand">${ic('list-filter')}<select id="sort-cand" aria-label="Trier les candidatures"><option value="date" ${cs === 'date' ? 'selected' : ''}>Plus récentes</option><option value="sansrep" ${cs === 'sansrep' ? 'selected' : ''}>Plus anciennes sans réponse</option><option value="employeur" ${cs === 'employeur' ? 'selected' : ''}>Employeur, de A à Z</option></select>${ic('chevron-down')}</label>`}
     <button class="b-button b-button-secondary" data-act="addCand">${ic('pencil-line')}Ajouter</button>
     <div class="b-layout-switch"><button class="${board ? '' : 'selected'}" data-cview="cartes" aria-label="Vue en cartes">${ic('list')}</button><button class="${board ? 'selected' : ''}" data-cview="colonnes" aria-label="Vue en colonnes">${ic('layout-grid')}</button></div></div>
   ${board ? `<div class="x-board">${CAND_COLS.map(([k, l]) => { const items = all.filter(c => candStatus(c) === k || (k === 'en_attente' && candStatus(c) === 'envoyee')); return `<div class="x-col" data-col="${k}"><h3>${l}<span>${items.length}</span></h3>${items.sort((a, b) => String(b.dateEnvoi || '').localeCompare(String(a.dateEnvoi || ''))).map(c => candCard(c, true)).join('')}</div>`; }).join('')}</div>`
@@ -731,9 +836,9 @@ function relTag(r) {
 function candCard(c, drag) {
   const s = candStatus(c), w = daysFrom(c.dateEnvoi);
   const rel = S.relances.filter(r => r.candidature === c.id && relGroup(r) !== 'faites').sort((a, b) => String(a.echeance || '').localeCompare(String(b.echeance || '')))[0];
-  const nm = (c.gmailThreads || []).length;
+  const nm = (c.gmailThreads || []).length, ln = lastNews(c), lnOk = ln && (!toDate(c.dateEnvoi) || toDate(ln.d) >= toDate(c.dateEnvoi));
   return `<button type="button" class="x-card" data-cand="${esc(c.id)}" ${drag ? 'draggable="true"' : ''}><span class="x-card-top"><span><strong>${esc(c.poste)}</strong><span class="x-sub" style="display:block">${esc(c.entreprise)}${c.lieu ? ' · ' + esc(c.lieu) : ''}</span></span></span>
-  <span class="x-tags">${c.via ? `<span class="x-tag">${esc(c.via)}</span>` : ''}${nm ? `<span class="x-tag ready">${ic('messages-square')}${nm} mail${nm > 1 ? 's' : ''}</span>` : ''}${rel && !isClosedCand(c) ? relTag(rel) : ''}</span>
+  <span class="x-tags">${c.via ? `<span class="x-tag">${esc(c.via)}</span>` : ''}${nm ? `<span class="x-tag ready">${ic('messages-square')}${nm} mail${nm > 1 ? 's' : ''}</span>` : ''}${rel && !isClosedCand(c) ? relTag(rel) : ''}${lnOk ? `<span class="x-tag news">${esc(String(ln.t).length > 42 ? String(ln.t).slice(0, 40) + '…' : ln.t)} le ${esc(fmtD(ln.d).replace(/ \d{4}$/, ''))}</span>` : ''}</span>
   <span class="x-card-foot">${badge(s, CAND)}<span class="x-wait">${c.dateEnvoi ? `Envoyée le ${esc(fmtD(c.dateEnvoi).replace(/ \d{4}$/, ''))}${w !== null && w > 0 ? ` · il y a ${w} j` : ''}` : 'Date d’envoi inconnue'}</span></span></button>`;
 }
 function openCand(id) {
@@ -1003,13 +1108,46 @@ function openJobFiche(fi, mi) {
 }
 
 /* ============ BILANS ============ */
+const viaGroup = v => { const s = String(v || '').trim(); if (!s || /^(\?|non précisé|autre)$/i.test(s)) return 'Non précisé'; if (/^site/i.test(s) && /(entreprise|employeur|workday|eduservices)/i.test(s)) return 'Site de l’employeur'; if (/^mail/i.test(s)) return 'Mail direct'; if (/int[ée]rim/i.test(s)) return 'Agence d’intérim'; return s; };
+const ADVANCED = ['en_cours', 'entretien', 'reponse_positive', 'embauchee'];
+function worksGroups(list, keyFn) {
+  const m = new Map();
+  list.forEach(c => { const k = keyFn(c), g = m.get(k) || { k, n: 0, adv: 0, ref: 0, rep: 0 }, st = candStatus(c); g.n++; if (ADVANCED.includes(st)) g.adv++; else if (st === 'refusee') g.ref++; if (hasRealReply(c)) g.rep++; m.set(k, g); });
+  const rows = [...m.values()].sort((a, b) => b.n - a.n), big = rows.filter(r => r.n >= 3 && r.k !== 'Non précisé'), small = rows.filter(r => !big.includes(r));
+  if (small.length) big.push(small.reduce((a, r) => ({ k: 'Autres', n: a.n + r.n, adv: a.adv + r.adv, ref: a.ref + r.ref, rep: a.rep + r.rep }), { k: 'Autres', n: 0, adv: 0, ref: 0, rep: 0 }));
+  return big;
+}
+function worksRows(groups) {
+  const max = Math.max(1, ...groups.map(g => g.n));
+  return groups.map(g => `<div class="x-works-row"><div class="x-works-h"><strong>${esc(g.k)}</strong><span>${plural(g.n, 'envoyée')} · ${Math.round(g.rep / g.n * 100)} % de réponses</span></div>
+    <div class="x-works-bar" style="width:${Math.max(8, g.n / max * 100)}%" role="img" aria-label="${esc(g.k)} : ${g.adv} en étude ou plus, ${g.ref} refus, ${g.n - g.adv - g.ref} sans suite"><i class="a" style="width:${g.adv / g.n * 100}%"></i><i class="r" style="width:${g.ref / g.n * 100}%"></i></div>
+    <small>${g.adv} en étude ou plus · ${plural(g.ref, 'refus', 'refus')} · ${g.n - g.adv - g.ref} sans suite</small></div>`).join('');
+}
+function vWorks() {
+  const sent = S.candidatures.filter(c => candStatus(c) !== 'abandonnee');
+  if (sent.length < 5) return '';
+  const famOf = c => c.famille || (linkedOffer(c) || {}).famille || 'Non classée';
+  const delays = sent.map(c => { const d0 = toDate(c.dateEnvoi); if (!d0) return null; const r = S.reponses.filter(x => x.candidature === c.id && REAL_REPLY.includes(x.type) && !x.spam && toDate(x.date)).map(x => toDate(x.date)).sort((a, b) => a - b)[0]; return r ? Math.max(0, Math.round((r - d0) / 864e5)) : null; }).filter(x => x !== null);
+  const moy = delays.length ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length) : null;
+  const motifs = {}; sent.forEach(c => { if (candStatus(c) === 'refusee' && c.motifRefus) motifs[c.motifRefus] = (motifs[c.motifRefus] || 0) + 1; });
+  const nRef = sent.filter(c => candStatus(c) === 'refusee').length, nMot = Object.values(motifs).reduce((a, b) => a + b, 0);
+  return `<section class="b-panel x-panel x-works" style="margin-top:0"><div class="b-section-heading"><div><p class="b-mini-label">Sur tes ${plural(sent.length, 'candidature envoyée', 'candidatures envoyées')}</p><h2>Ce qui marche</h2></div></div>
+    <div class="x-legend"><span><i style="background:var(--sage)"></i>En étude ou plus</span><span><i style="background:var(--rose)"></i>Refus</span><span><i style="background:#e8dcd6"></i>Sans suite</span></div>
+    <h3 class="x-works-t">Par canal</h3>${worksRows(worksGroups(sent, c => viaGroup(c.via)))}
+    <h3 class="x-works-t">Par famille de métier</h3>${worksRows(worksGroups(sent, famOf))}
+    <p class="b-page-description">${moy !== null ? `Délai moyen avant une vraie réponse : ${plural(moy, 'jour')} (sur ${plural(delays.length, 'réponse')}).` : 'Pas encore assez de réponses pour calculer un délai.'} Les accusés de réception automatiques ne comptent pas comme réponse.</p>
+    ${nRef ? `<p class="b-page-description">${nMot ? `Motifs de refus notés : ${Object.entries(motifs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}.` : 'Aucun motif de refus noté pour l’instant.'}${nRef - nMot > 0 ? ` ${plural(nRef - nMot, 'refus')} sans motif : tu peux le choisir dans la candidature.` : ''}</p>` : ''}
+  </section>`;
+}
 function vBilans() {
   const b = [...S.bilans].sort((x, y) => String(y.semaine || y.id).localeCompare(String(x.semaine || x.id)));
   const j = [...S.journal].sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 80);
   const cur = b[0];
   const TYPE = { recherche: 'Recherche', suivi: 'Suivi', passage: 'Passage', action: 'Toi', fiches: 'Fiches', rattrapage: 'Rattrapage', reprise: 'Reprise' };
-  return `${heading('Garder le fil', 'Bilans', 'Le bilan du vendredi, puis le détail de chaque passage.')}
-  ${cur ? `<section class="b-panel x-panel" style="margin-top:0"><div class="b-section-heading"><div><p class="b-mini-label">${esc(cur.titre || 'Bilan de la semaine')}</p><h2>${esc(cur.periode || '')}</h2></div></div>
+  const works = vWorks();
+  return `${heading('Garder le fil', 'Bilans', 'Ce qui marche, le bilan du vendredi, puis le détail de chaque passage.')}
+  ${works}
+  ${cur ? `<section class="b-panel x-panel"${works ? '' : ' style="margin-top:0"'}><div class="b-section-heading"><div><p class="b-mini-label">${esc(cur.titre || 'Bilan de la semaine')}</p><h2>${esc(cur.periode || '')}</h2></div></div>
     ${cur.chiffres ? `<div class="x-kpis">${Object.entries(cur.chiffres).map(([k, v]) => { const p = (cur.precedents || {})[k]; const tr = p === undefined ? '' : Number(v) > Number(p) ? ` <small class="x-trend up">▲ ${p}</small>` : Number(v) < Number(p) ? ` <small class="x-trend down">▼ ${p}</small>` : ` <small class="x-trend">= ${p}</small>`; return `<div class="x-kpi"><b>${esc(v)}${tr}</b><span>${esc(k)}</span></div>`; }).join('')}</div>` : ''}<div class="x-prose">${esc(cur.texte || '')}</div></section>` : `<div class="b-empty"><span class="b-empty-icon">${ic('activity')}</span><h3>Premier bilan vendredi</h3><p>Chaque vendredi à 18 h 30, je fais le point sur ta semaine.</p></div>`}
   ${b.length > 1 ? `<details class="x-fam" data-k="bilans-prec"><summary><strong>Bilans précédents</strong>${ic('chevron-down')}</summary><div style="padding:0 16px 14px">${b.slice(1).map(x => `<h3 style="font-family:var(--serif);font-weight:400">${esc(x.periode || x.id)}</h3><div class="x-prose" style="font-size:.92rem">${esc(x.texte || '')}</div>`).join('')}</div></details>` : ''}
   <section class="b-panel x-panel"><div class="b-section-heading"><h2>Journal des passages</h2></div><ul class="x-log">${j.map(e => `<li><time>${esc(fmtD(e.date).replace(/ \d{4}$/, ''))}${fmtH(String(e.date).replace('T', ' ')) ? '<br>' + fmtH(String(e.date).replace('T', ' ')) : ''}</time><span><strong style="font-weight:700">${esc(e.par === 'Eli' ? 'Toi' : (TYPE[e.type] ? `${e.par || 'Claude'} · ${TYPE[e.type]}` : e.par || ''))}</strong> · ${esc(e.texte || '')}</span></li>`).join('') || '<li><span>Rien pour l’instant.</span></li>'}</ul></section>`;
@@ -1223,6 +1361,7 @@ document.addEventListener('focusout', () => { setTimeout(() => { if (S._dirty &&
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'sort-offres') { S.ui.offerSort = t.value; return render(); }
+  if (t.id === 'sort-cand') { S.ui.candSort = t.value; return render(); }
   if (d.job) { const [a, b] = d.job.split('.').map(Number); const c = structuredClone(S.cfg.metiers); c.familles[a].metiers[b].actif = t.checked; return saveMetiers(c); }
   if (d.fprio) { const c = structuredClone(S.cfg.metiers); c.familles[+d.fprio].priorite = +t.value; return saveMetiers(c); }
   if (d.set) { return save('config/reglages', { ...(S.cfg.reglages || {}), [d.set]: t.checked }).then(ok => ok && toast(t.checked ? 'Recherche en pause' : 'Recherche relancée')); }
@@ -1250,7 +1389,7 @@ document.addEventListener('drop', async e => {
   if (await patch('offres/' + o.id, { statut: v, ...(st === 'ecartee' ? { motifEcart: '' } : {}), historique: withHist(o, ev) })) toast(ev, { label: 'Annuler', fn: () => patch('offres/' + o.id, { statut: o.statut || st, ...(o.motifEcart ? { motifEcart: o.motifEcart } : {}), historique: o.historique || [] }) });
 });
 document.addEventListener('dragover', e => { const col = e.target.closest('[data-col]'); if (col && dragId) { e.preventDefault(); document.querySelectorAll('.x-col.drop').forEach(x => x !== col && x.classList.remove('drop')); col.classList.add('drop'); } });
-document.addEventListener('drop', async e => { const col = e.target.closest('[data-col]'); if (!col || !dragId) return; e.preventDefault(); col.classList.remove('drop'); const c = S.candidatures.find(x => x.id === dragId); dragId = null; if (!c || candStatus(c) === col.dataset.col) return; const v = col.dataset.col; if (await patch('candidatures/' + c.id, { statut: v, historique: [...(c.historique || []), { date: nowIso(), ev: CAND[v][0], par: 'Eli' }], aSynchroniser: true })) { toast('Statut mis à jour'); closeRelances(c.id, v); } });
+document.addEventListener('drop', async e => { const col = e.target.closest('[data-col]'); if (!col || !dragId) return; e.preventDefault(); col.classList.remove('drop'); const c = S.candidatures.find(x => x.id === dragId); dragId = null; if (!c || candStatus(c) === col.dataset.col) return; const v = col.dataset.col; if (await patch('candidatures/' + c.id, { statut: v, historique: [...(c.historique || []), { date: nowIso(), ev: CAND[v][0], par: 'Eli' }], aSynchroniser: true })) { toast('Statut mis à jour'); closeRelances(c.id, v); if (MOTIFS_FIN[v]) askMotif(c, v); } });
 window.addEventListener('hashchange', () => { S.ui.menu = false; S.ui.avatar = false; render(); window.scrollTo(0, 0); });
 
 /* ============ Démarrage ============ */
