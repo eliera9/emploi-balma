@@ -45,7 +45,11 @@
     id: path.split('/').pop(), path,
     get: async () => snap(path),
     set: d => put(path, d),
-    update: d => { if (!cache.has(path)) return Promise.reject({ code: 'invalid_argument' }); return put(path, merge(cache.get(path), d)); },
+    update: async d => {
+      let base = cache.get(path);
+      if (base === undefined) { const { data, error } = await sb.from('emploi_docs').select('data').eq('path', path).maybeSingle(); if (error) throw error; if (!data) throw { code: 'not_found' }; base = data.data; }
+      return put(path, merge(base, d));
+    },
     delete: async () => { const { error } = await sb.from('emploi_docs').delete().eq('path', path); if (error) throw error; cache.delete(path); emit(); },
     onSnapshot: (next) => { const f = () => loaded && next(snap(path)); listeners.add(f); f(); return () => listeners.delete(f); }
   });
@@ -59,7 +63,7 @@
     }
   });
   window.STORE = {
-    sb, db: { doc, collection }, loadAll, subscribe,
+    sb, db: { doc, collection }, loadAll, subscribe, isLoaded: () => loaded,
     session: async () => (await sb.auth.getSession()).data.session,
     signIn: (email, password) => sb.auth.signInWithPassword({ email, password }),
     reset: email => sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }),

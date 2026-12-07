@@ -467,3 +467,40 @@ button.x-rdv:first-of-type{border-top:0}
 .x-feedback small{display:block;color:var(--muted-foreground);white-space:normal}
 .x-ocard[draggable="true"]{cursor:grab}
 .x-ocard[draggable="true"]:active{cursor:grabbing}
+
+/* Audit du 7 décembre (2e passage) : cibles tactiles et petits états */
+.x-read{font-size:.82rem;color:var(--muted-foreground)}
+@media (pointer:coarse){
+  .x-link{min-height:40px;display:inline-flex;align-items:center;padding:0 6px}
+  .x-avatar-btn{width:40px;height:40px}
+  .x-path-line .site-path button{min-height:40px}
+  .b-employer-history>summary{min-height:40px;display:flex;align-items:center}
+}
+.x-pw{position:relative;display:block}
+.x-pw input{width:100%;padding-right:92px}
+.x-pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--rose-dark);font:600 .85rem/1 var(--sans);cursor:pointer}
+.x-hint{display:block;margin-top:4px;color:var(--muted-foreground);font-size:.82rem}
+.x-offline{margin-top:24px}
+.x-offline .b-button{margin-top:14px}
+/* Fiche : en-tête qui garde toujours le bouton Fermer visible, même avec un nom d'employeur très long */
+.b-detail-header>div{min-width:0;flex:1 1 auto}
+.b-detail-header>.b-icon-btn{flex:0 0 auto}
+.b-detail-header h2,.b-employer-history summary span{overflow-wrap:anywhere}
+.b-detail-fields dd,.x-sub,.x-card strong,.x-prop-why,.x-reply span{overflow-wrap:anywhere}
+.x-modal,.er-live-modal{outline:none}
+/* Entretien : compte à rebours qui passe sous le titre sur petit écran */
+.x-ent .b-section-heading{flex-wrap:wrap;gap:10px}
+.x-ent .b-section-heading>div{min-width:0;flex:1 1 200px}
+.x-countdown{flex:0 0 auto;white-space:nowrap}
+/* Cibles tactiles (2e passage) */
+@media (pointer:coarse){
+  .x-switch{min-height:40px;min-width:52px;display:inline-flex;align-items:center;justify-content:center}
+  .x-check{min-height:40px}
+  .x-setrow>summary,details.x-setrow>summary{min-height:44px;display:flex;align-items:center}
+  .x-del-link{min-height:40px}
+  .x-job .x-link{min-height:40px}
+}
+@media (max-width:640px){.b-detail-header .b-detail-heading-meta{flex-wrap:wrap;white-space:normal;overflow:visible;row-gap:6px}.b-detail-header .er-place-date{flex-wrap:wrap;row-gap:4px}}
+.x-back svg{transform:rotate(180deg)}
+.x-form textarea{display:block;width:100%;border:1px solid var(--input);border-radius:10px;padding:10px 12px;background:#fff;font:inherit;line-height:1.5;margin-top:6px}
+.x-form textarea:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
