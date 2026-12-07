@@ -18,7 +18,11 @@
       if (error) throw error;
       rows.push(...data); if (data.length < 1000) break; from += 1000;
     }
-    cache.clear(); rows.forEach(r => cache.set(r.path, r.data)); loaded = true; emit();
+    // ne prévenir l'appli que si quelque chose a vraiment changé
+    let changed = !loaded || rows.length !== cache.size;
+    if (!changed) for (const r of rows) { const old = cache.get(r.path); if (old === undefined || JSON.stringify(old) !== JSON.stringify(r.data)) { changed = true; break; } }
+    if (!changed) return false;
+    cache.clear(); rows.forEach(r => cache.set(r.path, r.data)); loaded = true; emit(); return true;
   }
   function subscribe() {
     if (channel) return;
@@ -54,23 +58,8 @@
       listeners.add(f); f(); return () => listeners.delete(f);
     }
   });
-  async function importRows(obj, onProgress) {
-    const rows = Object.entries(obj).map(([path, data]) => ({ path, col: path.split('/')[0], data }));
-    for (let i = 0; i < rows.length; i += 50) {
-      const { error } = await sb.from('emploi_docs').upsert(rows.slice(i, i + 50), { onConflict: 'path' });
-      if (error) throw error;
-      onProgress && onProgress(Math.min(rows.length, i + 50), rows.length);
-    }
-    await loadAll();
-  }
-  async function fichier(id) {
-    const { data, error } = await sb.from('emploi_fichiers').select('nom,mime,b64').eq('id', id).single();
-    if (error || !data) throw error || new Error('absent');
-    const bin = atob(data.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return { blob: new Blob([u], { type: data.mime }), nom: data.nom };
-  }
   window.STORE = {
-    sb, db: { doc, collection }, loadAll, subscribe, importRows, fichier,
+    sb, db: { doc, collection }, loadAll, subscribe,
     session: async () => (await sb.auth.getSession()).data.session,
     signIn: (email, password) => sb.auth.signInWithPassword({ email, password }),
     reset: email => sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }),
