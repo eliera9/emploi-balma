@@ -338,6 +338,7 @@ function offerCard(o, compact) {
 function vWatch() {
   const w = S.employeurs.filter(e => e.surveille);
   return `<p class="b-page-description" style="margin:6px 0 14px">Je regarde leur page recrutement à chaque recherche et je te préviens dès qu’ils publient.</p>
+  ${propBanner()}
   ${w.length ? `<div class="x-cards">${w.map(empCard).join('')}</div>` : `<div class="b-empty"><span class="b-empty-icon">${ic('bookmark')}</span><h3>Aucune entreprise surveillée</h3><p>Dans Employeurs, appuie sur « Surveiller » pour en ajouter.</p></div>`}
   <div class="x-more"><button class="b-button b-button-secondary" data-go="employeurs">Ouvrir le répertoire</button></div>`;
 }
@@ -768,14 +769,28 @@ function drivePreview(id) {
 }
 
 /* ============ EMPLOYEURS ============ */
+const isProp = e => e.propose && !e.surveille && !e.refuse && !e.eviter;
+function propBanner() {
+  const n = S.employeurs.filter(isProp).length;
+  return n ? `<div class="x-prop-banner"><span><strong>${plural(n, 'employeur proposé', 'employeurs proposés')}</strong><span class="x-sub" style="display:block">Des employeurs qui recrutent souvent sur tes métiers, avec leur page d’offres. Coche ceux que tu veux que je surveille.</span></span><button class="b-button b-button-primary" data-go="employeurs" data-efilter="proposes">Voir la liste</button></div>` : '';
+}
 function vEmployeurs() {
-  const f = S.ui.empFilter || 'tous';
-  const list = S.employeurs.filter(e => (f === 'tous' ? !e.eviter : f === 'surveilles' ? e.surveille : e.eviter) && (!S.ui.q || norm(`${e.nom} ${e.commune} ${e.secteur}`).includes(norm(S.ui.q))))
+  const f = S.ui.empFilter || 'tous', nP = S.employeurs.filter(isProp).length;
+  const keep = e => f === 'tous' ? !e.eviter && !isProp(e) : f === 'surveilles' ? e.surveille : f === 'proposes' ? isProp(e) : e.eviter;
+  const list = S.employeurs.filter(e => keep(e) && (!S.ui.q || norm(`${e.nom} ${e.commune} ${e.secteur}`).includes(norm(S.ui.q))))
     .sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr'));
+  const chips = [['tous','Tous'],['surveilles','Surveillés'], ...(nP || f === 'proposes' ? [['proposes', `Proposés${nP ? ' · ' + nP : ''}`]] : []), ['eviter','À éviter']];
   return `${heading('Ceux qui recrutent près de toi', 'Employeurs', 'Le répertoire de tes employeurs : ce que tu as envoyé, ce qu’ils publient, ce que tu en penses.')}
   <div class="b-toolbar"><label class="b-search">${ic('search')}<input id="q-emp" placeholder="Rechercher un employeur, une commune…" value="${esc(S.ui.q)}"></label><button class="b-button b-button-secondary" data-act="addEmp">${ic('pencil-line')}Ajouter</button></div>
-  <div class="x-chips">${[['tous','Tous'],['surveilles','Surveillés'],['eviter','À éviter']].map(([k, l]) => `<button class="x-chip ${f === k ? 'on' : ''}" data-efilter="${k}">${l}</button>`).join('')}</div>
-  <div class="b-results-line"><span>${plural(list.length, 'employeur')}</span></div><div class="x-cards">${list.map(empCard).join('')}</div>`;
+  <div class="x-chips">${chips.map(([k, l]) => `<button class="x-chip ${f === k ? 'on' : ''}" data-efilter="${k}">${l}</button>`).join('')}</div>
+  ${f === 'proposes' ? `<p class="b-page-description" style="margin:6px 0 12px">Je regarde la page d’offres des employeurs surveillés à chaque recherche, quelques-uns par passage. Ceux que tu refuses disparaissent de cette liste.</p>` : f !== 'proposes' && nP ? propBanner() : ''}
+  <div class="b-results-line"><span>${plural(list.length, 'employeur')}</span></div><div class="x-cards">${list.map(f === 'proposes' ? propCard : empCard).join('') || (f === 'proposes' ? '<p class="x-empty-small">Tu as fait le tri dans toute la liste.</p>' : '')}</div>`;
+}
+function propCard(e) {
+  return `<article class="x-card" style="cursor:default"><span class="x-card-top"><span><strong>${esc(e.nom)}</strong><span class="x-sub" style="display:block">${esc([e.secteur, e.commune].filter(Boolean).join(' · '))}</span></span></span>
+  ${e.raisonProposition ? `<p class="x-prop-why">${esc(e.raisonProposition)}</p>` : ''}
+  <span class="x-tags">${e.pageRecrutement && !e.aCompleter ? `<span class="x-tag ready">${ic('check')} Page d’offres trouvée</span>` : `<span class="x-tag">${e.pageRecrutement ? 'Page d’offres à vérifier' : 'Page d’offres à trouver'}</span>`}${isEmail(e.contact) ? '<span class="x-tag">Adresse de candidature</span>' : ''}</span>
+  <span class="x-card-actions"><button type="button" class="x-btn primary" data-psurv="${esc(e.id)}">${ic('bookmark')}Surveiller</button><button type="button" class="x-btn" data-pnon="${esc(e.id)}">${ic('x')}Non merci</button><button type="button" class="x-btn" data-emp="${esc(e.id)}">${ic('file-text')}Voir la fiche</button></span></article>`;
 }
 function empCard(e) {
   const n = candsForEmployer(e.nom, e.id).length, offers = offersForEmployer(e.nom, e.id).filter(isActiveOffer).length;
@@ -785,7 +800,7 @@ function empCard(e) {
 function openEmployer(id) {
   const e = S.employeurs.find(x => x.id === id); if (!e) return;
   const cands = candsForEmployer(e.nom, e.id), offers = offersForEmployer(e.nom, e.id);
-  const rows = [['Activité', e.activite], ['Taille', e.taille], ['Avis', e.avis], ['Site', e.site], ['Page recrutement', e.pageRecrutement], ['Contact vérifié', e.contact], ['Trajet', e.trajet]].filter(x => x[1]);
+  const rows = [...(isProp(e) && e.raisonProposition ? [['Pourquoi je te le propose', e.raisonProposition]] : []), ['Activité', e.activite], ['Taille', e.taille], ['Avis', e.avis], ['Site', e.site], ['Page recrutement', e.pageRecrutement], ['Contact vérifié', e.contact], ['Trajet', e.trajet]].filter(x => x[1]);
   modal(`<h2>${esc(e.nom)}</h2><p class="b-page-description">${esc([e.secteur, e.commune].filter(Boolean).join(' · '))}</p>
   <dl class="b-detail-fields">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${['Site', 'Page recrutement'].includes(k) && safeUrl(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v.replace(/^https:\/\/(www\.)?/, ''))}</a>` : esc(v)}</dd></div>`).join('') || '<p class="x-empty-small">Je complète cette fiche au prochain suivi.</p>'}</dl>
   <h3 class="x-sub-h">Mes candidatures</h3>${cands.map(c => `<button class="x-link" style="display:block;margin:6px 0" data-cand2="${esc(c.id)}">${esc(c.poste)} · ${esc(fmtD(c.dateEnvoi))} · ${esc(CAND[candStatus(c)][0])}</button>`).join('') || '<p class="x-empty-small">Aucune.</p>'}
@@ -974,10 +989,10 @@ function allReplies() {
 document.addEventListener('click', async e => {
   if (S.ui.avatar && !e.target.closest('.x-avatar-wrap')) { S.ui.avatar = false; render(); }
   if (e.target.closest('#x-modal')) return;
-  const t = e.target.closest('[data-go],[data-act],[data-oapply],[data-oview],[data-offer],[data-cand],[data-emp],[data-seen],[data-otab],[data-ofilter],[data-cfilter],[data-cview],[data-rtab],[data-rsend],[data-rlater],[data-rno],[data-dtab],[data-efilter],[data-rsub],[data-jobfiche],[data-sugg],[data-esave],[data-rfb],[data-rnext],[data-repecher],[data-drivepreview],[data-eset]');
+  const t = e.target.closest('[data-go],[data-act],[data-oapply],[data-oview],[data-offer],[data-cand],[data-emp],[data-seen],[data-otab],[data-ofilter],[data-cfilter],[data-cview],[data-rtab],[data-rsend],[data-rlater],[data-rno],[data-dtab],[data-efilter],[data-rsub],[data-jobfiche],[data-sugg],[data-esave],[data-rfb],[data-rnext],[data-repecher],[data-drivepreview],[data-eset],[data-psurv],[data-pnon]');
   if (!t) return;
   const d = t.dataset;
-  if (d.go !== undefined) { S.ui.menu = false; S.ui.avatar = false; S.ui.q = ''; if (d.go === 'reglage') S.ui.reglage = null; return go(d.go); }
+  if (d.go !== undefined) { S.ui.menu = false; S.ui.avatar = false; S.ui.q = ''; if (d.go === 'reglage') S.ui.reglage = null; if (d.efilter) S.ui.empFilter = d.efilter; return go(d.go); }
   if (d.act === 'menu') { S.ui.menu = !S.ui.menu; return render(); }
   if (d.act === 'avatar') { S.ui.avatar = !S.ui.avatar; return render(); }
   if (d.act === 'refresh') { t.classList.add('x-spin'); try { await STORE.loadAll(); toast('Données rechargées'); } catch (er) { toast('Rechargement impossible pour le moment'); } t.classList.remove('x-spin'); return; }
@@ -1005,7 +1020,9 @@ document.addEventListener('click', async e => {
   if (d.rlater) return laterRelance(d.rlater);
   if (d.rno) { const r = S.relances.find(x => x.id === d.rno); if (r && await patch('relances/' + r.id, { statut: 'annulee' })) toast('Pas de relance pour celle-ci', { label: 'Annuler', fn: () => patch('relances/' + r.id, { statut: r.statut || 'a_venir' }) }); return; }
   if (d.dtab) { S.ui.docTab = d.dtab; return render(); }
-  if (d.efilter) { S.ui.empFilter = d.efilter; return render(); }
+  if (d.efilter && !d.go) { S.ui.empFilter = d.efilter; return render(); }
+  if (d.psurv) { const e = S.employeurs.find(x => x.id === d.psurv); if (e && await patch('employeurs/' + e.id, { surveille: true, aCompleter: !!e.aCompleter || !e.pageRecrutement })) toast(`${e.nom} : je surveille`, { label: 'Annuler', fn: () => patch('employeurs/' + e.id, { surveille: false }) }); return; }
+  if (d.pnon) { const e = S.employeurs.find(x => x.id === d.pnon); if (e && await patch('employeurs/' + e.id, { refuse: true })) toast(`${e.nom} retiré de la liste`, { label: 'Annuler', fn: () => patch('employeurs/' + e.id, { refuse: false }) }); return; }
   if (d.rsub !== undefined) { S.ui.reglage = d.rsub || null; render(); window.scrollTo(0, 0); return; }
   if (d.jobfiche) { const [a, b] = d.jobfiche.split('.').map(Number); return openJobFiche(a, b); }
   if (d.sugg !== undefined) { const c = structuredClone(S.cfg.metiers); const all = c.suggestions || []; const open = all.filter(s => !s.decision); const s = open[+d.sugg]; s.decision = d.ok === '1' ? 'oui' : 'non'; if (d.ok === '1') { const f = c.familles.find(x => norm(x.nom) === norm(s.famille)) || c.familles.find(x => norm(x.nom).includes(norm(s.famille).split(' ')[0])) || c.familles[0]; f.metiers.push({ label: s.label, actif: true, ajoute: true }); } return saveMetiers(c); }
