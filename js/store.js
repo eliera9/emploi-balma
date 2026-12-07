@@ -10,6 +10,12 @@
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   const merge = (a, b) => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b)) o[k] = isObj(v) && isObj(o[k]) ? merge(o[k], v) : v; return o; };
   const emit = () => listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+  /* Copie locale pour lire sans réseau (sur cet appareil seulement, effacée à la déconnexion) */
+  const CK = 'emploi-cache-v1';
+  let fromCache = null, saveT = null;
+  const saveCache = () => { try { localStorage.setItem(CK, JSON.stringify({ t: new Date().toISOString(), rows: [...cache.entries()] })); } catch (e) {} };
+  const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(saveCache, 1500); };
+  const readCache = () => { try { const c = JSON.parse(localStorage.getItem(CK) || 'null'); return c && Array.isArray(c.rows) ? c : null; } catch (e) { return null; } };
 
   async function loadAll() {
     const rows = []; let from = 0;
@@ -21,14 +27,15 @@
     // ne prévenir l'appli que si quelque chose a vraiment changé
     let changed = !loaded || rows.length !== cache.size;
     if (!changed) for (const r of rows) { const old = cache.get(r.path); if (old === undefined || JSON.stringify(old) !== JSON.stringify(r.data)) { changed = true; break; } }
-    if (!changed) return false;
-    cache.clear(); rows.forEach(r => cache.set(r.path, r.data)); loaded = true; emit(); return true;
+    const wasCache = fromCache; fromCache = null;
+    if (!changed) { saveSoon(); if (wasCache) emit(); return false; }
+    cache.clear(); rows.forEach(r => cache.set(r.path, r.data)); loaded = true; emit(); saveCache(); return true;
   }
   function subscribe() {
     if (channel) return;
     channel = sb.channel('emploi').on('postgres_changes', { event: '*', schema: 'public', table: 'emploi_docs' }, p => {
       if (p.eventType === 'DELETE') cache.delete(p.old.path); else cache.set(p.new.path, p.new.data);
-      emit();
+      emit(); saveSoon();
     }).subscribe();
     // filet de sécurité : relecture toutes les 60 s quand la page est visible
     setInterval(() => { if (document.visibilityState === 'visible') loadAll().catch(() => {}); }, 60000);
@@ -39,7 +46,7 @@
     const col = path.split('/')[0];
     const { error } = await sb.from('emploi_docs').upsert({ path, col, data }, { onConflict: 'path' });
     if (error) throw { code: 'invalid_argument', message: error.message };
-    cache.set(path, clone(data)); emit();
+    cache.set(path, clone(data)); emit(); saveSoon();
   }
   const doc = path => ({
     id: path.split('/').pop(), path,
@@ -50,7 +57,7 @@
       if (base === undefined) { const { data, error } = await sb.from('emploi_docs').select('data').eq('path', path).maybeSingle(); if (error) throw error; if (!data) throw { code: 'not_found' }; base = data.data; }
       return put(path, merge(base, d));
     },
-    delete: async () => { const { error } = await sb.from('emploi_docs').delete().eq('path', path); if (error) throw error; cache.delete(path); emit(); },
+    delete: async () => { const { error } = await sb.from('emploi_docs').delete().eq('path', path); if (error) throw error; cache.delete(path); emit(); saveSoon(); },
     onSnapshot: (next) => { const f = () => loaded && next(snap(path)); listeners.add(f); f(); return () => listeners.delete(f); }
   });
   const collection = c => ({
@@ -64,11 +71,14 @@
   });
   window.STORE = {
     sb, db: { doc, collection }, loadAll, subscribe, isLoaded: () => loaded,
+    hasCache: () => !!readCache(),
+    loadCached: () => { const c = readCache(); if (!c) return null; if (!loaded) { cache.clear(); c.rows.forEach(([k, v]) => cache.set(k, v)); loaded = true; emit(); } fromCache = c.t; return c.t; },
+    cachedAt: () => fromCache,
     session: async () => (await sb.auth.getSession()).data.session,
     signIn: (email, password) => sb.auth.signInWithPassword({ email, password }),
     reset: email => sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }),
     setPassword: password => sb.auth.updateUser({ password }),
-    signOut: () => sb.auth.signOut(),
+    signOut: () => { try { localStorage.removeItem(CK); } catch (e) {} return sb.auth.signOut(); },
     onAuth: f => sb.auth.onAuthStateChange((ev, s) => f(ev, s)),
   };
 })();

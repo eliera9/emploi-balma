@@ -549,3 +549,107 @@ button.x-rdv:first-of-type{border-top:0}
 .x-sheet .x-sent-docs .x-check{display:flex;align-items:center;gap:10px;margin:0;padding:6px 0;min-height:40px;color:var(--ink);font-size:.95rem;font-weight:400}
 .x-sheet .x-sent-docs .x-check input{width:20px;height:20px;padding:0;margin:0;flex:none;border:0}
 @media (max-width:520px){.b-toolbar .x-sort-cand{flex:1 1 100%}}
+/* tableau de bord : alerte offres, entonnoir */
+.x-low{margin:12px 0 0;padding:12px 14px;border:1px solid #ecd9b8;background:#f8f0e1;border-radius:12px;color:#7a5a32;display:flex;flex-direction:column;gap:4px}
+.x-low strong{font-weight:700}
+.x-low>span{font-size:.86rem}
+.x-low-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.x-low-acts .x-btn{background:#fffdfa}
+.x-fun-row{display:grid;grid-template-columns:minmax(0,9.5rem) minmax(0,1fr) 2.2rem;gap:10px;align-items:center;margin:0 22px 8px;font-size:.86rem}
+.x-fun-row b{text-align:right;font-weight:700}
+.x-fun-track{height:10px;border-radius:5px;background:#f1e9e4;overflow:hidden}
+.x-fun-track i{display:block;height:100%;border-radius:5px}
+.x-fun-track .c{background:#cdb9b0}.x-fun-track .r{background:#b98a93}.x-fun-track .a{background:var(--sage)}.x-fun-track .e{background:#3f5f4b}.x-fun-track .x{background:var(--rose)}
+@media (max-width:420px){.x-fun-row{grid-template-columns:minmax(0,7.4rem) minmax(0,1fr) 2rem;font-size:.8rem}}
+/* opportunités : à négocier, glisser */
+.x-tag.nego{background:#f6eddc;color:#8b683e}
+.x-swipe{position:relative;border-radius:14px;min-width:0}
+.x-swipe>.x-ocard{position:relative;z-index:1;touch-action:pan-y;height:100%}
+.x-swipe-bg{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;padding:0 18px;font:700 .86rem var(--sans);opacity:0;transition:opacity .12s}
+.x-swipe-bg span{display:none;align-items:center;gap:6px;transition:transform .15s cubic-bezier(.23,1,.32,1)}
+.x-swipe-bg svg{width:18px;height:18px}
+.x-swipe[data-dir=r] .x-swipe-bg{opacity:1;background:#eaf0e9;color:#537360;justify-content:flex-start}
+.x-swipe[data-dir=l] .x-swipe-bg{opacity:1;background:#f8e1dc;color:#9a3d2f;justify-content:flex-end}
+.x-swipe[data-dir=r] .x-swipe-bg .r,.x-swipe[data-dir=l] .x-swipe-bg .l{display:inline-flex}
+.x-swipe.arm .x-swipe-bg span{transform:scale(1.08)}
+.x-hint{font-size:.8rem;color:var(--muted-foreground);margin:6px 0 0}
+/* relances */
+.x-week-h{grid-column:1/-1;display:flex;align-items:center;gap:8px;font:700 .85rem var(--sans);color:#795660;margin:10px 0 0}
+.x-week-h span{font-weight:400;color:var(--muted-foreground)}
+.x-rel-pos{white-space:nowrap}
+.x-call{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+.x-call .x-chips{flex-wrap:wrap;overflow:visible}
+/* entretiens */
+.x-depart{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;color:#5e4148;margin:10px 0 0}
+.x-depart svg{flex:none;width:16px;height:16px;margin-top:3px;color:#A4717B}
+.x-ent-acts{margin-top:10px;flex-wrap:wrap}
+.x-ent-note{font-size:.82rem;color:var(--muted-foreground);margin:8px 0 0}
+.x-past>summary{gap:10px}
+.x-past-list{padding:0 4px 8px}
+/* documents */
+.x-lib .x-frm-r{font-size:.92rem}
+.x-lib-src{display:block;font-size:.78rem;color:var(--muted-foreground);margin-top:4px}
+.x-parc-m{white-space:pre-wrap;font-size:.9rem;color:#5d5350}
+.x-sheet .x-parc-f{border:1px solid var(--border);border-radius:10px;padding:4px 12px 10px;margin:12px 0 0;min-width:0}
+.x-sheet .x-parc-f legend{font:700 .82rem var(--sans);color:#795660;padding:0 4px}
+/* bilans */
+.x-journal>.x-chips{margin-left:22px;margin-right:22px}
+.x-jday-h{font:700 .82rem var(--sans);color:#795660;margin:6px 22px 4px}
+.x-jday{margin:0 22px;border-top:1px solid var(--line)}
+.x-jday>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;color:#574642;list-style:none}
+.x-jday>summary::-webkit-details-marker{display:none}
+.x-jday>summary small{font-weight:400;color:var(--muted-foreground)}
+.x-jday>summary svg{margin-left:auto;width:16px;height:16px;transition:transform .2s cubic-bezier(.23,1,.32,1)}
+.x-jday[open]>summary svg{transform:rotate(180deg)}
+.x-jday .x-log{margin:0 0 10px}
+.x-exp-row{display:flex;align-items:center;gap:12px;margin:0 22px 10px;flex-wrap:wrap}
+.x-exp-row .b-filter{flex:0 1 240px}
+.x-exp-n{font-size:.86rem;color:var(--muted-foreground)}
+.x-export .x-exp-acts{margin:0 22px 18px;display:flex;gap:8px;flex-wrap:wrap}
+#x-print{display:none}
+body.x-printing #x-print{display:block;padding:24px 20px;background:#fff;color:#222;font:400 12px var(--sans)}
+body.x-printing #root,body.x-printing dialog{display:none!important}
+#x-print h1{font:400 20px var(--serif);margin:0 0 4px}
+#x-print table{width:100%;border-collapse:collapse;margin-top:12px}
+#x-print th,#x-print td{border:1px solid #cfc3bd;padding:5px 6px;text-align:left;vertical-align:top}
+#x-print th{background:#f3ece8}
+#x-print .x-print-foot{margin-top:12px;color:#666}
+.x-print-close{margin-bottom:14px;border:1px solid #cfc3bd;background:#fff;border-radius:8px;padding:8px 12px;font:inherit}
+@media print{.x-print-close{display:none}body.x-printing #x-print{padding:0}}
+/* employeurs : filtres, carte */
+.x-emp-filters{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 10px}
+.x-emp-filters .b-filter{flex:1 1 180px;min-width:0}
+.x-map-wrap{margin-top:6px}
+.x-map{height:min(62vh,520px);min-height:320px;border-radius:14px;border:1px solid var(--border);overflow:hidden;background:#f3ede8;z-index:0}
+.x-map-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--muted-foreground);margin:10px 0 0}
+.x-map-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.x-map-leg .s{background:#9a5864}.x-map-leg .c{background:#537360}.x-map-leg .o{background:#a8918f}.x-map-leg .z{border:1px dashed #9a5864;background:#f5e6e5}
+.x-map-note{font-size:.8rem;color:var(--muted-foreground);margin:6px 0 0}
+.x-map-pop{display:flex;flex-direction:column;gap:4px;font-family:var(--sans)}
+.x-map-pop small{color:var(--muted-foreground)}
+.x-map-pop .x-btn{margin-top:6px;justify-content:center}
+/* métiers */
+.x-fam>summary{flex-wrap:wrap}
+.x-fam-res{flex:1 1 100%;font-size:.8rem;font-weight:400;color:var(--muted-foreground)}
+.x-keep{background:#fbf6f3}
+/* réglage */
+.x-src-st{font-size:.78rem;font-weight:700;border-radius:6px;padding:3px 8px;white-space:nowrap}
+.x-src-st.ok{background:#eaf0e9;color:#537360}.x-src-st.panne{background:#f8e1dc;color:#9a3d2f}.x-src-st.inconnu{color:var(--muted-foreground)}
+.x-setrow input[type=date]{max-width:170px;border:1px solid var(--input);border-radius:9px;padding:7px 9px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
+/* partout : pastilles, recherche */
+.job-dock-icon{position:relative}
+.x-dock-badge{position:absolute;top:-4px;right:-9px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#9a3d2f;color:#fff;font:700 .66rem/17px var(--sans);text-align:center;box-shadow:0 0 0 2px #fbf3f1}
+.x-gs{margin-top:8px}
+.x-gs-h{font:700 .8rem var(--sans);color:#795660;margin:14px 0 4px}
+.x-gs-it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;font:inherit;color:inherit;cursor:pointer;min-height:44px}
+.x-gs-it small{color:var(--muted-foreground);font-size:.8rem}
+.x-news li{margin:4px 0}
+/* recherche partout : la barre de recherche garde son style dans la fenêtre */
+.x-sheet label.b-search{display:flex;margin:10px 0 0;font-size:inherit;color:#b09787}
+.x-sheet .b-search input{border:0;border-radius:0;padding:0;background:none;color:#6e5d51;min-height:44px}
+/* iPhone : un champ en dessous de 16 px fait zoomer la page */
+@media (pointer:coarse){.b-search input,.x-sheet input,.x-sheet select,.x-sheet textarea,#root input:not([type=checkbox]):not([type=radio]),#root select,#root textarea{font-size:16px}}
+.x-print-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.x-print-scroll table{min-width:560px}
+@media print{.x-print-scroll{overflow:visible}.x-print-scroll table{min-width:0}}
+@media print{@page{margin:14mm}}
